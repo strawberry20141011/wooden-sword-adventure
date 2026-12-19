@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>나무검 모험기 — 제작·도감 표 채우기</title>
+<style>
+  body { font-family: "Malgun Gothic", sans-serif; background: #1d2230; color: #eee; margin: 0; padding: 20px 24px 80px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; color: #ffe14a; }
+  p.note { color: #bbb; font-size: 13px; margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border: 1px solid #3a4258; padding: 4px; vertical-align: middle; }
+  th { background: #2b3246; font-weight: bold; white-space: nowrap; }
+  td.fixed { background: #252b3c; white-space: nowrap; padding: 4px 8px; }
+  input { width: 100%; box-sizing: border-box; background: #10141e; color: #fff; border: 1px solid #4a5370;
+    border-radius: 4px; padding: 5px 6px; font: inherit; }
+  input:focus { outline: 2px solid #ffe14a; }
+  input.num { width: 70px; }
+  input.pct { width: 56px; }
+  .drop { display: flex; gap: 3px; align-items: center; }
+  .drop input:first-child { min-width: 96px; }
+  td input { min-width: 64px; }
+  button { background: #ffe14a; color: #222; border: 0; border-radius: 6px; padding: 7px 14px; font: inherit; font-weight: bold; cursor: pointer; }
+  button.ghost { background: #3a4258; color: #eee; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #11151f; border-top: 1px solid #3a4258; padding: 10px 24px; display: flex; gap: 12px; align-items: center; }
+  #saved { color: #7fe07f; font-size: 13px; }
+  .wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<h1>제작·도감 표 채우기</h1>
+<p class="note">칸을 누르고 적으면 <b>자동으로 저장</b>돼요. 다 채우면 채팅에 "다 채웠어"라고 말해 주세요. 제가 여기 적힌 내용을 읽어서 게임에 넣을게요.</p>
+<p class="note">📘 나무위키 「제목 없는 RPG 게임」 1세계 전리품을 우리 몬스터에 맞춰 <b>미리 채워 뒀어요</b>. 마음대로 고치면 돼요.</p>
+<p class="note">회색 글자는 지금 게임에 들어 있는 값이에요(예시). 비워 두면 그 값을 그대로 써요.</p>
+
+<h2>1. 검 제작표</h2>
+<p class="note">재료에는 재료 이름과 개수를 적어요. 아래 단계 검을 재료로 넣어도 돼요 (예: 철검 재료에 돌검 1개).</p>
+<div class="wrap"><table id="t-sword"></table></div>
+<p class="note" style="margin-top:8px">만든 검의 품질 <input id="craftQuality" style="width:220px" placeholder="1~100 랜덤"> &nbsp; 제작 실패 확률 <input id="craftFail" style="width:160px" placeholder="없음 (항상 성공)"></p>
+
+<h2>2. 재료 목록</h2>
+<div class="wrap"><table id="t-mat"></table></div>
+<p style="margin-top:8px"><button class="ghost" id="add-mat">+ 줄 추가</button></p>
+
+<h2>3. 몬스터 도감</h2>
+<p class="note"><b>추천 레벨</b>: 이 몬스터를 잡기 알맞은 레벨이에요. <b>내 레벨이 추천 레벨보다 낮으면 잡아도 경험치가 안 들어와요.</b></p>
+<p class="note">전리품은 아이템 이름과 확률(%)을 적어요. 재료, 보호구, 강화석, 기술서, 물약, 강화 방지권 무엇이든 돼요.</p>
+<p class="note">기술은 여기 말고 <b>4번 기술 표</b>의 "얻는 방법"대로 나와요.</p>
+<p class="note">정해진 것: <b>사막에는 보스가 없어요</b> · <b>예전 기술 7개(회전 베기 등)는 없애고 위키 기술로 바꿔요</b> (피라미드 수호자는 일반 몬스터).</p>
+<div class="wrap"><table id="t-mon"></table></div>
+
+<h2>4. 기술</h2>
+<p class="note">📘 나무위키 1세계 기술을 우리 몬스터에 맞춰 채워 뒀어요. <b>각성 조건</b> 칸은 위키 내용(참고)이니 원하시는 대로 바꿔 주세요.</p>
+<p class="note">각성 = 기술을 끼고 조건을 채우면 더 센 기술로 바뀌는 것. "각성 전 기술" 칸이 비어 있으면 처음 얻는 기술이에요.</p>
+<div class="wrap"><table id="t-skill"></table></div>
+<p style="margin-top:8px"><button class="ghost" id="add-skill">+ 줄 추가</button></p>
+
+<h2>5. 더 하고 싶은 말</h2>
+<textarea id="memo" style="width:100%;height:90px;background:#10141e;color:#fff;border:1px solid #4a5370;border-radius:4px;padding:6px;font:inherit" placeholder="표에 안 맞는 내용은 여기에 자유롭게 적어 주세요"></textarea>
+
+<div id="bar"><span id="saved">자동 저장됨</span><span style="flex:1"></span><button class="ghost" id="reset">모두 지우기</button></div>
+
+<script>
+const KEY = 'rpg-design-tables-v1';
+const SWORDS = [['나무검', 5], ['돌검', 12], ['철검', 22], ['강철검', 38], ['사막의 검', 60], ['카타나', 90], ['눈의 검', 130]];
+const MONS = [
+  ['슬라임', '초원', '1', '12~18', '6~8'],
+  ['고블린', '초원', '3', '24~30', '10~13'],
+  ['대장 고블린 (보스)', '초원', '5', '380', '124'],
+  ['골렘', '동굴', '6', '46~88', '18~28'],
+  ['미라', '사막', '11', '100~158', '30~40'],
+  ['전갈', '사막', '16', '174~248', '43~53'],
+  ['피라미드 수호자', '사막', '21', '268~358', '56~66'],
+  ['용암 골렘', '용암동굴', '26', '382~434', '68~73'],
+  ['무사', '무사관', '29', '460~638', '76~90'],
+  ['사무라이 (보스)', '무사관', '36', '6704~8080', '744~824'],
+  ['눈사람', '겨울성', '41', '844~998', '106~116'],
+  ['예티', '겨울성', '46', '1038~1208', '118~128'],
+  ['1관문 보스', '겨울성', '51', '15029~15571', '1044~1064'],
+  ['2관문 보스', '겨울성', '53', '17467~18075', '1084~1104'],
+  ['3관문 보스', '겨울성', '55', '21570', '1124'],
+  ['박쥐', '가시 동굴', '55', '1438', '140'],
+  ['동굴의 수호자 (보스)', '가시 동굴', '55', '21570', '1124'],
+];
+const NDROP = 8, NMAT = 7;
+// 기술: [이름, 종류, 각성 전 기술, 마나, 쿨타임(초), 효과, 얻는 방법, 각성 조건]
+const SKILLS = [
+  ['샌드 스톰', '액티브', '', '25', '8', '5초 동안 빨라지고 주변 적에게 0.1초마다 피해 (최대 500 + 마나 1000%)', '전갈 10%, 미라 20%', ''],
+  ['모래바람난류', '액티브', '샌드 스톰', '50', '8', '6초 동안 더 빨라지고 주변에 60번 피해 (번당 20 + 마나 20%)', '', '움직이면서 샌드 스톰 쓰면 확률로'],
+  ['사막의 돌풍', '액티브', '샌드 스톰', '50', '8', '주변에 50번 피해, 대쉬하며 때리면 25번 더 (번당 15 + 마나 35%)', '', '대쉬하면서 샌드 스톰 쓰면 확률로'],
+  ['기자의 대결계', '액티브', '', '70', '22', '5초 뒤 영역을 만들어 700% 피해 + 저주, 영역 안 적에게 100% 10번', '사막 몬스터를 때릴 때 0.003%', ''],
+  ['신성파쇄진', '액티브', '기자의 대결계', '120', '22', '날아올라 내려찍기 1500% 5번 + 100% 15번', '', '(위키: 기자의 대결계를 끼고 2세계 보스 처치)'],
+  ['마그마 그라운드', '액티브', '', '30', '11', '5초 동안 용암 바닥을 만들어 불태우고 0.5초마다 피해', '용암 골렘 1.5%', ''],
+  ['내려찍기', '액티브', '', '25', '8', '땅을 내려찍음: 최대 체력 25% + 공격력 10%, 적을 1초 띄움', '대장 고블린 15%', ''],
+  ['그라운드 크래셔', '액티브', '내려찍기', '25', '8', '내려찍은 뒤 세 갈래로 갈라짐: 최대 체력 35% + 공격력 25%', '', '(위키: 내려찍기를 끼고 2세계 보스의 같은 기술에 맞아 죽기)'],
+  ['파괴 결정', '액티브', '', '80', '16', '범위 안 적에게 결정을 붙이고 5초 뒤 폭발 (그동안 때린 횟수만큼 셈, 최대 1500%)', '동굴·용암동굴 몬스터를 때릴 때 0.002%', ''],
+  ['창세의 반작용', '액티브', '파괴 결정', '80', '16', '5초 동안 적이 받은 피해의 80%를 한 번 더', '', '(위키: 파괴 결정을 끼고 2세계 보스 처치)'],
+  ['고블린의 격노', '액티브', '', '100', '60', '고블린을 불러냄 (체력 50, 피해 10), 잡은 고블린 수만큼 강해짐', '고블린 1000마리 잡기', ''],
+  ['일섬', '액티브', '', '50', '12', '빠르게 돌진하며 베기 500% (30% 출혈)', '사무라이 8%', ''],
+  ['멸섬', '액티브', '일섬', '50', '12', '빛의 속도로 돌진하며 베기 900%', '', '일섬 200번 쓰기'],
+  ['벚화섬', '액티브', '멸섬', '50', '12', '베기 1250% (100% 출혈) + 표식 폭발 500%', '', '(위키: 2세계 NPC에게 특별 아이템 주기)'],
+  ['극광결', '액티브', '일섬', '20', '6', '준비 없이 바로 돌진 베기 800% (30% 출혈)', '', '(위키: 2세계 보스 처음 잡기)'],
+  ['자하신성다연절단섬', '액티브', '일섬', '40', '10', '2초 동안 숨어서 주변을 50번 베기, 총 2000%', '', '(위키: 일섬으로 2세계 보스 처음 잡을 때 확률로)'],
+  ['연속 베기', '액티브', '', '30', '7', '앞을 빠르게 7번 베기 (번당 40%, 1% 출혈)', '무사 ?%', ''],
+  ['사생결단 - 베기', '액티브', '연속 베기', '50', '7', '앞을 빠르게 5번 베기 (번당 95%, 10% 출혈)', '', '체력이 5% 밑일 때 연속 베기로 아무 적이나 잡기'],
+  ['난사', '액티브', '연속 베기', '30', '7', '더 빠르고 날카롭게 베기, 총 540% (번당 45%)', '', '연속 베기 100번 쓰기'],
+  ['선혈 슬래쉬', '액티브', '', '35', '9', '넓게 앞을 빠르게 7번 베기 (번당 50%, 3% 출혈)', '사무라이 8%', ''],
+  ['선혈참멸', '액티브', '선혈 슬래쉬', '35', '9', '총 650% (번당 50%, 5% 출혈)', '', '선혈 슬래쉬 200번 쓰기'],
+  ['연벚참', '액티브', '선혈참멸', '35', '9', '총 880% (번당 80%, 10% 출혈), 마지막에 폭발로 밀어냄', '', '(위키: 2세계 NPC에게 특별 아이템 주기)'],
+  ['겨울성의 처형', '액티브', '', '100', '14', '앞으로 바람을 6번 보내 맞은 곳에 200%씩, 총 1200%', '겨울성 몬스터를 때릴 때 낮은 확률', ''],
+  ['광명', '액티브', '', '남은 마나 50%', '5', '쓴 마나 × 5 만큼 피해', '2관문 보스 2%', ''],
+  ['광천', '액티브', '광명', '남은 마나 50%', '5', '쓴 마나 × 10 만큼 피해, 범위 넓음', '', '광명으로 마나 10만 쓰기'],
+  ['강타', '액티브', '', '8', '?', '?', '처음에 고르는 기초 기술', ''],
+  ['재생', '액티브', '', '0', '?', '마나를 써서 체력 회복', '처음에 고르는 기초 기술', ''],
+  ['연생', '액티브', '재생', '0', '?', '0.2초마다 바꾼 마나의 1.2배만큼 회복, 그동안 느려짐', '', '재생으로 마나 ??만큼 쓰기'],
+  ['상처접합', '패시브', '', '', '', '1초마다 체력 3 회복', '슬라임 1%', ''],
+  ['경질화', '패시브', '', '', '', '몸이 단단해짐 (방어)', '골렘 0.1%, 용암 골렘 1%', ''],
+  ['초경질', '패시브', '경질화', '', '', '방어력 스탯 +60, 출혈 안 받음', '', '경질화를 끼고 피해 10만 받기'],
+  ['화염', '패시브', '', '', '', '때릴 때 불 피해 (마나 스탯 + 5)', '용암 골렘 1.4%', ''],
+  ['염화', '패시브', '화염', '', '', '때릴 때 불 피해 5번 (5 + 마나 스탯 × 3)', '', '(위키: 화염을 끼고 용암 레이드 깨기)'],
+  ['냉염', '패시브', '화염 + 냉기', '', '', '불·얼음 피해 15번 (5 + 마나 스탯 × 1)', '', '화염과 냉기를 끼고 몬스터를 때리면 확률로'],
+  ['냉기', '패시브', '', '', '', '때릴 때 0.5% 확률로 동상', '눈사람 0.8%', ''],
+  ['고무 피부', '패시브', '', '', '', '화상 안 받음', '1관문 보스 2%', ''],
+  ['절대 피부', '패시브', '고무 피부', '', '', '화상·동상 안 받음', '', '고무 피부를 끼고 동상 피해를 받으면 확률로'],
+  ['알 수 없음', '패시브', '', '', '', '효과 없음 (위키: 2세계 가는 데 필요)', '3관문 보스 3%', ''],
+  ['신비한 눈', '패시브', '알 수 없음', '', '', '숨겨진 차원문을 쓸 수 있음', '', '(위키: 피라미드 차원문을 탄 뒤 1초마다 확률로)'],
+  ['명상', '패시브', '', '', '', '마나 최대치의 3.5% 회복', '처음에 고르는 기초 기술', ''],
+  ['정좌', '패시브', '명상', '', '', '마나 3% 회복, 가만히 있으면 6%', '', '(위키: 알 수 없음)'],
+  ['관조', '패시브', '명상', '', '', '마나 30% 밑이면 6%, 아니면 3% 더 회복', '', '명상을 끼고 마나가 낮은 채로 오래 있기'],
+];
+const SK_FIELDS = [['name', '기술'], ['kind', '종류'], ['from', '각성 전 기술'], ['mp', '마나'], ['cd', '쿨타임(초)'], ['eff', '효과'], ['get', '얻는 방법 (몬스터 / 확률)'], ['awake', '각성 조건']];
+let data = JSON.parse(localStorage.getItem(KEY) || '{}');
+// 나무위키 1세계 전리품을 우리 몬스터에 맞춰 넣은 처음 값 (빈칸에만 채움)
+const PRESET = {
+  swords: {
+    1: [['고블린 피', 5], ['돌', 10]],
+    2: [['슬라임 점액', 30], ['돌', 5], ['철', 3]],
+    3: [['고블린 피', 25], ['슬라임 점액', 40], ['철', 30], ['골렘 코어', 1]],
+    4: [['슬라임 점액', 10], ['철', 15], ['금', 1], ['모래', 100]],
+    5: [['철', 50], ['다이아몬드', 2], ['천', 15], ['가죽', 10], ['데저트 코어', 1], ['옥', 25], ['부러진 칼날', 4]],
+    6: [['태초의 전기', 1], ['태초의 빛', 1], ['태초의 광물', 1]], // 위키 '겨울성의 재보'
+  },
+  mats: [
+    ['고블린 피', '고블린, 대장 고블린', 10], ['슬라임 점액', '슬라임', 7], ['돌', '골렘, 용암 골렘, 3관문 보스, 동굴의 수호자', 16],
+    ['철', '골렘, 용암 골렘, 2관문 보스, 동굴의 수호자', 35], ['금', '골렘, 용암 골렘, 사무라이, 동굴의 수호자', 200],
+    ['다이아몬드', '골렘, 용암 골렘, 1관문 보스, 동굴의 수호자', 2500], ['마그마 코어', '용암 골렘', 10000], ['골렘 코어', '골렘, 용암 골렘, 동굴의 수호자', 25000],
+    ['맹독', '박쥐', 2000], ['독니', '박쥐', 200], ['마나석', '골렘, 용암 골렘, 박쥐, 동굴의 수호자', '판매 불가'], ['알 수 없는 종이', '동굴의 수호자', 1],
+    ['모래', '전갈', 5], ['천', '미라', 50], ['가죽', '미라, 예티', 500], ['사암', '피라미드 수호자', 66],
+    ['데저트 코어', '전갈, 미라, 피라미드 수호자', 7500], ['옥', '무사, 사무라이', 120], ['부러진 칼날', '무사, 사무라이', 1000],
+    ['부러진 선혈도 파편', '사무라이', 2500], ['신비한 눈', '눈사람', 100], ['예티의 이빨', '예티', 140],
+    ['딱딱한 피부', '1관문 보스', 2000], ['눈부신 결정', '2관문 보스', 3000], ['따스한 냉기', '3관문 보스', 4000],
+    ['태초의 전기', '1관문 보스', 50000], ['태초의 빛', '2관문 보스', 75000], ['태초의 광물', '3관문 보스', 100000],
+  ],
+  drops: {
+    0: [['슬라임 점액', 100, '2~4']],
+    1: [['고블린 피', 100, '1~3']],
+    2: [['고블린 피', 100, '20~60']],
+    3: [['돌', 90, '1~2'], ['철', 30, '1~2'], ['금', 10, '1~2'], ['다이아몬드', 2, '1~2'], ['골렘 코어', 0.1, '1'], ['마나석', 0.001, '1']],
+    4: [['천', 100, '2~4'], ['가죽', 15, '1~2'], ['데저트 코어', 0.05, '1']],
+    5: [['모래', 100, '1~12'], ['데저트 코어', 0.05, '1']],
+    6: [['사암', 100, '1~4'], ['데저트 코어', 3, '1']],
+    7: [['돌', 100, '4~8'], ['철', 100, '2~5'], ['금', 40, '1~2'], ['다이아몬드', 9, '1~2'], ['마그마 코어', 3, '1'], ['골렘 코어', 1, '1'], ['마나석', 0.01, '1']],
+    8: [['옥', 70, '1~3'], ['부러진 칼날', 15, '1']],
+    9: [['금', 100, '1~12'], ['옥', 100, '8~34'], ['부러진 칼날', 100, '2~12'], ['부러진 선혈도 파편', 15, '1~2']],
+    10: [['신비한 눈', 100, '2~6']],
+    11: [['예티의 이빨', 100, '1~4'], ['가죽', 50, '1~4']],
+    12: [['다이아몬드', 100, '1~3'], ['딱딱한 피부', 100, '1~3'], ['태초의 전기', 4, '1']],
+    13: [['철', 100, '50~150'], ['눈부신 결정', 100, '1~3'], ['태초의 빛', 4, '1']],
+    14: [['돌', 100, '100~400'], ['따스한 냉기', 100, '1~3'], ['태초의 광물', 2, '1']],
+    15: [['독니', 100, '2'], ['맹독', 10, '1~2'], ['마나석', 0.3, '1']],
+    16: [['돌', 100, '200~500'], ['철', 100, '100~200'], ['금', 100, '20~50'], ['다이아몬드', 100, '2~4'], ['골렘 코어', 10, '1'], ['마나석', 5, '1'], ['알 수 없는 종이', 5, '1']],
+  },
+};
+if (!data.presetV1) {
+  const put = (k, v) => { if (!data[k]) data[k] = String(v); };
+  for (const [i, list] of Object.entries(PRESET.swords)) list.forEach(([n, c], j) => { put(`s${i}.m${j + 1}`, n); put(`s${i}.n${j + 1}`, c); });
+  PRESET.mats.forEach(([n, mon, sell], i) => { put(`m${i}.name`, n); put(`m${i}.mon`, mon); put(`m${i}.sell`, sell); });
+  for (const [i, list] of Object.entries(PRESET.drops)) list.forEach(([n, p, c], j) => { put(`d${i}.i${j + 1}`, n); put(`d${i}.p${j + 1}`, p); put(`d${i}.c${j + 1}`, c); });
+  data.matRows = Math.max(data.matRows || 8, PRESET.mats.length);
+  data.presetV1 = 1;
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+// 예전 기술서(회전 베기 등)는 위키 기술로 바꾸면서 전리품 칸에서 뺌 → 기술은 4번 표의 "얻는 방법"으로 얻음
+if (!data.oldBooksRemoved) {
+  for (let i = 0; i < 17; i++) {
+    const keep = [];
+    for (let j = 1; j <= NDROP; j++) {
+      const n = data[`d${i}.i${j}`];
+      if (n && !/기술서/.test(n)) keep.push([n, data[`d${i}.p${j}`] || '', data[`d${i}.c${j}`] || '']);
+    }
+    for (let j = 1; j <= NDROP; j++) {
+      const r = keep[j - 1];
+      data[`d${i}.i${j}`] = r ? r[0] : ''; data[`d${i}.p${j}`] = r ? r[1] : ''; data[`d${i}.c${j}`] = r ? r[2] : '';
+    }
+  }
+  data.oldBooksRemoved = 1;
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+// 이름을 위키 원래 이름으로 되돌림 (적어 둔 내용 안의 이름도)
+const RENAME = [["모래바람 난류", "모래바람난류"], ["모래 폭풍", "샌드 스톰"], ["고대 모래 결계", "기자의 대결계"], ["신성 파쇄 결계", "신성파쇄진"], ["태초의 반동", "창세의 반작용"], ["고블린 군단", "고블린의 격노"], ["보랏빛 천참섬", "자하신성다연절단섬"], ["벚꽃섬", "벚화섬"], ["오로라 베기", "극광결"], ["붉은 멸참", "선혈참멸"], ["벚꽃 연참", "연벚참"], ["붉은 베기", "선혈 슬래쉬"], ["서리 처형", "겨울성의 처형"], ["사생결단 베기", "사생결단 - 베기"], ["상처 접합", "상처접합"], ["신비한 눈 (기술)", "신비한 눈"], ["용암 핵", "마그마 코어"], ["골렘 핵", "골렘 코어"], ["사막 핵", "데저트 코어"], ["붉은 칼 조각", "부러진 선혈도 파편"], ["빛나는 결정", "눈부신 결정"], ["따뜻한 얼음", "따스한 냉기"], ["원초의 번개", "태초의 전기"], ["원초의 빛", "태초의 빛"], ["원초의 광석", "태초의 광물"], ["낡은 종이", "알 수 없는 종이"]];
+if (!data.wikiNamesV1) {
+  for (const k of Object.keys(data)) if (typeof data[k] === 'string') for (const [a, b] of RENAME) data[k] = data[k].split(a).join(b);
+  data.wikiNamesV1 = 1;
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+data.matRows = data.matRows || 8;
+if (!data.skillsV1) {
+  SKILLS.forEach((row, i) => SK_FIELDS.forEach(([f], j) => { if (!data[`k${i}.${f}`] && row[j]) data[`k${i}.${f}`] = row[j]; }));
+  data.skRows = Math.max(data.skRows || 0, SKILLS.length);
+  data.skillsV1 = 1;
+  localStorage.setItem(KEY, JSON.stringify(data));
+}
+data.skRows = data.skRows || SKILLS.length;
+
+const inp = (id, ph = '', cls = '') => `<input data-k="${id}" class="${cls}" placeholder="${ph}">`;
+
+function build() {
+  let h = '<tr><th>검</th><th>공격력</th>' + Array.from({ length: NMAT }, (_, k) => `<th>재료 ${k + 1}</th><th>개수</th>`).join('') + '<th>골드</th><th>필요 레벨</th></tr>';
+  SWORDS.forEach(([n, atk], i) => {
+    h += `<tr><td class="fixed">${n}</td><td>${inp(`s${i}.atk`, atk, 'num')}</td>`;
+    for (let j = 1; j <= NMAT; j++) h += `<td>${inp(`s${i}.m${j}`, i === 0 && j === 1 ? '처음부터 들고 시작' : '')}</td><td>${inp(`s${i}.n${j}`, '', 'num')}</td>`;
+    h += `<td>${inp(`s${i}.gold`, '', 'num')}</td><td>${inp(`s${i}.lv`, '', 'num')}</td></tr>`;
+  });
+  document.getElementById('t-sword').innerHTML = h;
+
+  h = '<tr><th>재료 이름</th><th>나오는 몬스터</th><th>팔 때 가격 (골드)</th></tr>';
+  for (let i = 0; i < data.matRows; i++) h += `<tr><td>${inp(`m${i}.name`)}</td><td>${inp(`m${i}.mon`)}</td><td>${inp(`m${i}.sell`, '', 'num')}</td></tr>`;
+  document.getElementById('t-mat').innerHTML = h;
+
+  h = '<tr><th>몬스터</th><th>사는 곳</th><th>추천 레벨</th><th>주는 경험치</th><th>주는 골드</th>' +
+    Array.from({ length: NDROP }, (_, i) => `<th>전리품 ${i + 1}<br><small>이름 / 확률% / 개수</small></th>`).join('') + '</tr>';
+  MONS.forEach(([n, area, lv, exp, gold], i) => {
+    h += `<tr><td class="fixed">${n}</td><td class="fixed">${area}</td><td>${inp(`d${i}.lv`, lv, 'num')}</td><td>${inp(`d${i}.exp`, exp, 'num')}</td><td>${inp(`d${i}.gold`, gold, 'num')}</td>`;
+    for (let j = 1; j <= NDROP; j++) h += `<td><div class="drop">${inp(`d${i}.i${j}`)}${inp(`d${i}.p${j}`, '%', 'pct')}${inp(`d${i}.c${j}`, '개수', 'pct')}</div></td>`;
+    h += '</tr>';
+  });
+  document.getElementById('t-mon').innerHTML = h;
+
+  h = '<tr>' + SK_FIELDS.map(([, t]) => `<th>${t}</th>`).join('') + '</tr>';
+  for (let i = 0; i < data.skRows; i++) {
+    h += '<tr>' + SK_FIELDS.map(([f]) => {
+      const cls = f === 'mp' || f === 'cd' ? 'num' : '';
+      const st = f === 'eff' ? ' style="min-width:300px"' : f === 'get' || f === 'awake' ? ' style="min-width:220px"' : f === 'name' || f === 'from' ? ' style="min-width:120px"' : '';
+      return `<td${st}>${inp(`k${i}.${f}`, '', cls)}</td>`;
+    }).join('') + '</tr>';
+  }
+  document.getElementById('t-skill').innerHTML = h;
+
+  document.querySelectorAll('input[data-k]').forEach(el => { el.value = data[el.dataset.k] || ''; });
+}
+
+let tmr;
+function save() {
+  localStorage.setItem(KEY, JSON.stringify(data));
+  const s = document.getElementById('saved');
+  s.textContent = '저장됨 ✓ ' + new Date().toLocaleTimeString();
+}
+document.addEventListener('input', (e) => {
+  const k = e.target.dataset.k || e.target.id;
+  if (!k) return;
+  data[k] = e.target.value;
+  clearTimeout(tmr); tmr = setTimeout(save, 200);
+});
+document.getElementById('add-skill').onclick = () => { data.skRows++; save(); build(); };
+document.getElementById('add-mat').onclick = () => { data.matRows++; save(); build(); };
+document.getElementById('reset').onclick = () => {
+  if (!confirm('적은 내용을 모두 지울까요?')) return;
+  data = { matRows: 8, skRows: 10, presetV1: 1, oldBooksRemoved: 1, skillsV1: 1, wikiNamesV1: 1 }; save(); build(); ['craftQuality', 'craftFail', 'memo'].forEach(id => document.getElementById(id).value = '');
+};
+build();
+['craftQuality', 'craftFail', 'memo'].forEach(id => document.getElementById(id).value = data[id] || '');
+</script>
+</body>
+</html>

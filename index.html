@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>나무검 모험기</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <canvas id="overlay"></canvas>
+  <div id="big-loot"></div>
+  <div id="lock-hint" class="hidden">🖱️ 화면을 클릭하면 시작해요<small>마우스로 화면 돌리기 · Shift 쉬프트락 · 휠로 가깝게·멀게 · Esc로 멈춤</small></div>
+  <div id="shift-ind" class="hidden">🔒 쉬프트락</div>
+  <div id="steer-ring" class="hidden"></div>
+
+  <div id="hud" class="hidden">
+    <div id="stat-box">
+      <div class="row"><span id="h-lv">Lv 1</span><span id="h-area">마을</span><span id="h-gold">0 G</span><span id="h-gift" title="15분마다 강방 1개 + 레벨×1000 G"></span></div>
+      <div class="bar hp"><div id="b-hp"></div><span id="t-hp"></span></div>
+      <div class="bar mp"><div id="b-mp"></div><span id="t-mp"></span></div>
+      <div class="bar xp"><div id="b-xp"></div><span id="t-xp"></span></div>
+      <div id="h-status" class="hidden"></div>
+      <div id="h-points" class="hidden"></div>
+    </div>
+    <div id="menu-btns">
+      <button data-open="bag">🎒 가방 (I)</button>
+      <button data-open="stats">⭐ 스탯 (C)</button>
+      <button data-open="skills">✨ 기술 (K)</button>
+      <button data-open="dex">📖 몬스터 도감 (B)</button>
+      <button data-open="trade">💱 거래 (J)</button>
+      <button data-open="pause">⏸ (Esc)</button>
+    </div>
+    <div id="bossbar" class="hidden"><span id="boss-name"></span><div id="boss-fill"></div></div>
+    <div id="area-banner"></div>
+    <div id="notes"></div>
+    <div id="npc-hint" class="hidden"></div>
+    <div id="hotbar"></div>
+  </div>
+
+  <div id="win" class="hidden"><div id="win-box"></div></div>
+  <div id="tip" class="hidden"></div>
+
+  <div id="title" class="screen">
+    <h1>⚔️ 나무검 모험기</h1>
+    <p>나무 검 한 자루로 시작해서 몬스터를 잡고<br>재료를 모아 검을 만들고 강화하며 강해지세요!</p>
+    <div class="btns">
+      <button id="btn-continue" class="hidden">이어하기</button>
+      <button id="btn-new">새 게임</button>
+    </div>
+    <div class="keys">
+      <b>마우스</b> 화면 돌리기 · <b>Shift</b> 쉬프트락 · <b>휠</b> 가깝게·멀게 · <b>W S</b> 앞뒤 · <b>A D</b> 옆걸음 · <b>스페이스</b> 점프 · <b>마우스 왼쪽</b> 공격 · <b>Q</b> 대쉬 · <b>E R T</b> 기술 · <b>1 2</b> 체력·마나 포션<br>
+      <b>F</b> 대화 · <b>I</b> 가방 · <b>C</b> 스탯·기술 · <b>B</b> 몬스터 도감 · <b>K</b> 기술 도감 · <b>Esc</b> 닫기
+    </div>
+  </div>
+
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

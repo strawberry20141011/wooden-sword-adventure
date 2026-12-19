@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>저장 가져오기</title>
+<style>body{font-family:sans-serif;background:#1c140c;color:#ffe9b0;text-align:center;padding-top:15vh}a{color:#ffe14a;font-size:20px}</style>
+</head><body>
+<h2 id="msg">저장을 가져오는 중...</h2>
+<p id="sub"></p>
+<script>
+// 한 번만 쓰는 페이지: transfer-save.json의 저장을 이 브라우저로 옮김
+fetch('transfer-save.json?' + Date.now()).then(r => { if (!r.ok) throw new Error('파일 없음'); return r.json(); }).then(d => {
+  const old = localStorage.getItem('rpg-save-v1');
+  if (old) localStorage.setItem('rpg-save-backup-before-import', old); // 원래 크롬 저장은 따로 보관
+  for (const k in d) localStorage.setItem(k, d[k]);
+  const p = JSON.parse(d['rpg-save-v1']).player;
+  document.getElementById('msg').textContent = `✅ 저장을 옮겼어요 (Lv ${p.lv}, 골드 ${p.gold})`;
+  document.getElementById('sub').innerHTML = '다른 탭에 게임이 열려 있으면 먼저 닫아 주세요.<br><br><a href="./">▶ 게임 열기 (이어하기)</a>';
+}).catch(e => { document.getElementById('msg').textContent = '가져오기 실패: ' + e.message; });
+</script>
+</body></html>

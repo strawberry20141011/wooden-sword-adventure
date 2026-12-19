@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>2세계 설계도</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font-family: "Malgun Gothic", sans-serif; }
+  h1 { font-size: 18px; margin: 10px 14px; }
+  p { margin: 4px 14px; font-size: 13px; color: #bbb; }
+  canvas { display: block; margin: 8px 14px; background: #000; }
+</style>
+</head>
+<body>
+<h1>2세계 설계도 (지금 게임에 들어간 모습, 위에서 내려다봄)</h1>
+<p>회색 = 땅, 검정 = 벽·절벽, 파랑 = 물, 빨강 = 융단, 진한 빨강 테두리 = 보스 방, 노란 줄 = 사냥터 사이 길, ★ = 스폰 자리, ◆ = 차원문</p>
+<canvas id="c"></canvas>
+<script type="module">
+import { MONSTERS } from './js/data.js';
+import { getWorld, AREAS, T, P } from './js/maps.js';
+const m = getWorld();
+const ids = Object.keys(AREAS).filter(id => AREAS[id].world === 2);
+let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+for (const id of ids) { const r = m.areaRect[id]; x0 = Math.min(x0, r.x0); y0 = Math.min(y0, r.y0); x1 = Math.max(x1, r.x1); y1 = Math.max(y1, r.y1); }
+x0 -= 4; y0 -= 4; x1 += 4; y1 += 4;
+const S = 3, c = document.getElementById('c');
+c.width = (x1 - x0 + 1) * S; c.height = (y1 - y0 + 1) * S;
+const g = c.getContext('2d');
+for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+  const i = y * m.w + x, t = m.tiles[i], pt = m.paint[i];
+  let col = null;
+  if (t === T.WALL) col = '#000';
+  else if (t === T.LIQUID) col = '#2a7ad8';
+  else if (t === T.BLOCK) col = '#3a4a3a';
+  else {
+    const id = m.zoneAt(x, y);
+    const inside = id && ids.includes(id) && x >= m.areaRect[id].x0 && x <= m.areaRect[id].x1 && y >= m.areaRect[id].y0 && y <= m.areaRect[id].y1;
+    col = !inside ? '#d8b040' : pt === P.RED ? '#a02a2a' : pt === P.STONE || pt === P.BRICK ? '#9a9aa4' : pt === P.DIRT ? '#8a6a44' : pt === P.PLANK ? '#a07a4a' : '#6a6a6a';
+    const h = m.hgt[i]; if (inside && !isNaN(h) && pt === 0) { const k = Math.max(0, Math.min(60, (h - 1) * 18)); col = `rgb(${100 + k},${104 + k},${100 + k})`; }
+  }
+  if (col) { g.fillStyle = col; g.fillRect((x - x0) * S, (y - y0) * S, S, S); }
+}
+for (const id of ids) {
+  const r = m.areaRect[id];
+  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
+  g.strokeRect((r.x0 - x0) * S, (r.y0 - y0) * S, (r.x1 - r.x0 + 1) * S, (r.y1 - r.y0 + 1) * S);
+}
+for (const b of m.bossRooms) if (ids.includes(b.area)) {
+  const r = b.rect; g.strokeStyle = '#ff3030'; g.lineWidth = 2;
+  g.strokeRect((r.x0 - x0) * S, (r.y0 - y0) * S, (r.x1 - r.x0 + 1) * S, (r.y1 - r.y0 + 1) * S);
+}
+g.font = 'bold 13px "Malgun Gothic"'; g.textAlign = 'center';
+const label = (s, x, y, col) => { g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
+for (const s of m.spawnPts) if (ids.includes(s.area)) label('★', (s.x - x0) * S, (s.y - y0) * S + 5, '#7fff9f');
+for (const n of m.npcs) if (ids.includes(m.zoneAt(n.x, n.y))) label(n.portal ? '◆ ' + n.name : '● ' + n.name, (n.x - x0) * S, (n.y - y0) * S - 6, n.portal ? '#9fc8ff' : '#ffd8e8');
+for (const b of m.bossRooms) if (ids.includes(b.area)) label('👑 ' + MONSTERS[b.m].name, (b.cx - x0) * S, (b.cy - y0) * S, '#ff9a9a');
+for (const id of ids) {
+  const r = m.areaRect[id], A = AREAS[id];
+  const lv = [...(A.zones || []).flatMap(z => z.lv), ...(A.boss ? A.boss.lv : [])];
+  label(`${A.name} (${Math.min(...lv)}~${Math.max(...lv)})`, ((r.x0 + r.x1) / 2 - x0) * S, (r.y0 - y0) * S + 16, '#ffe9a0');
+}
+</script>
+</body>
+</html>
