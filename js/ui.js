@@ -155,7 +155,7 @@ export function updateHud() {
   // NPC 안내
   const npc = nearNpc();
   const nh = $('npc-hint');
-  if (npc && !UI.open) { nh.classList.remove('hidden'); setText(nh, `F: ${npc.name}와(과) 대화`); }
+  if (npc && !UI.open) { nh.classList.remove('hidden'); setText(nh, npc.verb ? `F: ${npc.name} ${npc.verb}` : `F: ${npc.name}와(과) 대화`); }
   else nh.classList.add('hidden');
 }
 

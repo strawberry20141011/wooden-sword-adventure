@@ -144,6 +144,8 @@ export const MATERIALS = {
   '청화':              { sell: 10000,  buy: 100000,  icon: '💠' },
   '파라다이스 수장의 인정': { sell: null, buy: null,   icon: '🎖️' },
   '수장의 일기':        { sell: null,   buy: null,    icon: '📔' },
+  '선혈 사무라이의 일기': { sell: null, buy: null,    icon: '📕' }, // 위키: 선혈의 사무라이 0.1%
+  '사무라이들의 성배':  { sell: null,   buy: null,    icon: '🏆' }, // 홍월단 제단 (일기 두 종류가 있으면)
   '해방의 부적':        { sell: null,   buy: null,    icon: '🧧' }, // 수장의 궁전 꼭대기에서 얻음, 청악관 봉인된 문(정적의 낙원) 열기
   '공헌도':             { sell: null,   buy: null,    icon: '📜' }, // 최초의 파라다이스 수장
   '털가죽':            { sell: 400,    buy: 4000,    icon: '🧶' },
@@ -411,7 +413,7 @@ export const MONSTERS = {
   musa:         { hpFix: 2350, name: '무사',       look: 'warrior',  color: '#3f4f80', hp: 1.0, atk: 1.15,def: 1.0, speed: 3.0, size: 0.45, skills: ['multiSlash'], // 위키·사용자: 연속 베기 + 출혈
                   drops: [['옥', 70, 1, 3], ['부러진 칼날', 15, 1, 1]] },
   samurai:      { hpFix: 15550, name: '선혈의 사무라이',   look: 'samurai',  color: '#a52828', hp: 11,  atk: 1.6, def: 1.3, speed: 3.2, size: 0.85, boss: true, exp: 10, skills: ['ilseom', 'bloodSlash'], // 위브위키: 일섬 연달아(맞으면 빈사) + 가끔 선혈 슬래쉬 뒤 가만히 섬
-                  drops: [['금', 100, 1, 12], ['옥', 100, 8, 34], ['부러진 칼날', 100, 2, 12], ['부러진 선혈도 파편', 15, 1, 2], ['부러진 선혈도', 2, 1, 1]] },
+                  drops: [['금', 100, 1, 12], ['옥', 100, 8, 34], ['부러진 칼날', 100, 2, 12], ['부러진 선혈도 파편', 15, 1, 2], ['부러진 선혈도', 2, 1, 1], ['선혈 사무라이의 일기', 0.1, 1, 1]] },
   snowman:      { hpFix: 4500, xp: 8000, name: '눈사람',     look: 'snowman',  color: '#f4f8ff', hp: 1.0, atk: 1.0, def: 1.0, speed: 2.0, size: 0.5, ranged: true, shot: { color: '#ffffff', cold: true }, // 사용자: 냉기 10틱 → 얼어붙음
                   drops: [['신비한 눈', 100, 2, 6]] },
   yeti:         { hpFix: 7500, name: '예티',       look: 'yeti',     color: '#e3ecf4', hp: 1.3, atk: 1.2, def: 1.1, speed: 2.6, size: 0.62,
@@ -510,6 +512,7 @@ export const MONSTERS = {
   voidRunner:   { name: '[공허의 추방자] 보이드러너', look: 'voidWalker', color: '#4a0a1a', glow: '#ff3a5a', hpFix: 999, atk: 2.8, def: 0, speed: 2.8, size: 1.4, boss: true, metal: true, exp: 24,
                   drops: [['알 수 없는 지도', 100, 1, 1], ['화염구', 100, 1, 1], ['조화석', 100, 1, 3], ['공간 티끌', 100, 1, 1], ['마력 핵', 10, 1, 1], ['회월핵', 1.5, 1, 1], ['공허의 보물상자', 1, 1, 1]] },
   // ---------- 망각화 (위키) ----------
+  hardWall: { name: '단단한 벽', look: 'redWall', color: '#c0141e', hpFix: 25000000, atk: 0, def: 0, speed: 0, size: 0.9, still: true, boss: true, noExp: true, heading: 0, drops: [] }, // 위키: 체력 25M, 떨구는 것 없음
   unknownFloor: { name: '알 수 없는 바닥', look: 'floorSlab', color: '#3a2a4a', glow: '#9a5aff', hpFix: 750000000, atk: 0, def: 0, speed: 0, size: 1.6, still: true, boss: true, noExp: true, drops: [] },
   memoryShard:  { name: '망각된 기억 조각', look: 'shard', color: '#c8b8ff', hpFix: 1, atk: 0, def: 0, speed: 0, size: 0.5, still: true, immortal: true, noExp: true, drops: [] },
   someoneBook:  { name: '누군가 적은 책', look: 'book', color: '#8a6a4a', hpFix: 1, atk: 0, def: 0, speed: 0, size: 0.5, still: true, immortal: true, noExp: true, drops: [] },

@@ -128,7 +128,7 @@ export function drawOverlay(dt) {
     if (!s) continue;
     text(n.name, s.x, s.y, '#9fffb0', 12);
     if (n.talk && Math.hypot(p.x - n.x, p.y - n.y) < 7) bubble(n.talk, s.x, s.y - 34, 1);
-    if (Math.hypot(p.x - n.x, p.y - n.y) < 1.9) text('[F] 대화', s.x, s.y - 16, '#ffe14a', 13);
+    if (Math.hypot(p.x - n.x, p.y - n.y) < 1.9) text(n.verb ? `[F] ${n.verb}` : '[F] 대화', s.x, s.y - 16, '#ffe14a', 13);
   }
   // 몬스터 이름·체력바 (보스는 화면 위 큰 체력바)
   for (const mo of G.monsters) {

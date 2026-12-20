@@ -40,13 +40,14 @@ const LIGHT = {
   mushroom: { bg: '#0e1830', sky: '#8aa8f0', ground: '#1a2a3a', hemi: 1.15, sun: '#a8c4ff', sunI: 1.0, lamp: 6 }, // 깜깜한 밤 숲
   ruins:    { bg: '#34363c', sky: '#c0c8d0', ground: '#4a463e', hemi: 1.3, sun: '#e8e4d8', sunI: 1.35, lamp: 4 },
   royal:    { bg: '#2a2038', sky: '#f0e0ff', ground: '#4a3a5a', hemi: 1.3, sun: '#ffe8c8', sunI: 1.4, lamp: 4 },  // 성 안
+  hongwol:  { bg: '#9a7ad0', sky: '#e8d8ff', ground: '#5a3a8a', hemi: 1.15, sun: '#f4e6ff', sunI: 0.8, lamp: 3 }, // 홍월단: 보랏빛 안개 폐허
   paradise: { bg: '#141a34', sky: '#c8b8ff', ground: '#1e2a2a', hemi: 1.05, sun: '#e8e0ff', sunI: 1.2, lamp: 4 }, // 달밤 벚꽃
   sea:      { bg: '#0a2a44', sky: '#8ad0ff', ground: '#0e3040', hemi: 1.1, sun: '#a8e0ff', sunI: 1.0, lamp: 5 },  // 바다 밑
   mine:     { bg: '#14161e', sky: '#9ab0d0', ground: '#2a2a30', hemi: 1.0, sun: '#c8d8ff', sunI: 0.9, lamp: 5 },
   oblivion: { bg: '#0c0814', sky: '#a08ad0', ground: '#1a1226', hemi: 0.9, sun: '#c8a8ff', sunI: 0.8, lamp: 6 },  // 망각화
 };
 
-const FOG = { cave: [10, 38], lava: [12, 42], thorn: [12, 44], mushroom: [12, 46], darkland: [16, 56], ruins: [12, 44], sea: [10, 40], mine: [12, 44], oblivion: [10, 38] };
+const FOG = { cave: [10, 38], lava: [12, 42], thorn: [12, 44], mushroom: [12, 46], darkland: [16, 56], ruins: [12, 44], sea: [10, 40], mine: [12, 44], oblivion: [10, 38], hongwol: [16, 62] };
 let pool = [];   // 가까운 불빛 몇 개만 진짜 빛으로 (빛 개수가 늘 같아야 화면이 안 멈춤)
 export function init3d(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -384,7 +385,7 @@ export function render3d(dt) {
     if (!M) {
       M = makeMonster(m.def);
       M.last = { x: m.x, y: m.y };
-      M.heading = Math.random() * 6;
+      M.heading = m.def.heading ?? Math.random() * 6;
       ents.add(M.root);
       monModels.set(m, M);
     }
@@ -394,7 +395,7 @@ export function render3d(dt) {
     if (m.state === 'chase' || m.state === 'windup' || m.state === 'slamWait') want = Math.atan2(p.y - m.y, p.x - m.x);
     else if (m.state === 'dashPrep' || m.state === 'dashing') want = Math.atan2(m.dvy, m.dvx);
     else if (moving) want = Math.atan2(dy, dx);
-    if (m.frozen <= 0) M.heading = turn(M.heading, want, dt * 10);
+    if (m.frozen <= 0 && m.def.heading == null) M.heading = turn(M.heading, want, dt * 10);
     M.last.x = m.x; M.last.y = m.y;
     M.root.position.set(m.x, hOf(M, m.x, m.y), m.y);
     M.root.rotation.y = -M.heading;

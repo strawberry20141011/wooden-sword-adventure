@@ -145,6 +145,7 @@ export function blockKind(m, x, y, v) {
     case 'ruins': return r < 6 ? 'ruin' : 'rock';
     case 'royal': return r < 7 ? 'pillar' : 'lamp';
     case 'paradise': return r < 6 ? 'cherry' : 'lantern';
+    case 'hongwol': return r < 6 ? 'ruin' : 'cherry';
     case 'sea': return r < 6 ? 'crystal' : 'rock';
     case 'mine': return r < 5 ? 'crystal' : 'rock';
     case 'oblivion': return r < 6 ? 'crystal' : 'spike';
@@ -318,6 +319,7 @@ const WEATHER = {
   darkland: { n: 140, color: '#b08aff', size: 0.05, vy: -0.2, sway: 0.8, rise: false },  // 보라 재
   ruins:    { n: 100, color: '#c8d0ff', size: 0.05, vy: 0.1, sway: 0.5, rise: true },    // 영혼 빛
   royal:    { n: 90,  color: '#ffe8a0', size: 0.05, vy: -0.1, sway: 0.4, rise: true },   // 금빛 먼지
+  hongwol:  { n: 220, color: '#ffb6e8', size: 0.08, vy: -0.35, sway: 0.9, rise: false }, // 벚꽃잎
   paradise: { n: 260, color: '#ffb6d0', size: 0.08, vy: -0.45, sway: 0.9, rise: false }, // 벚꽃잎
   sea:      { n: 300, color: '#bfe8ff', size: 0.07, vy: 0.5, sway: 0.6, rise: true },     // 물방울
   mine:     { n: 90,  color: '#9ad8ff', size: 0.05, vy: -0.1, sway: 0.4, rise: false },   // 수정 가루

@@ -45,7 +45,7 @@ function patchLambert(shader, mat) {
         float d = gTri(vGWorld, w, 1.3) * 0.5 + gTri(vGWorld, w, 4.7) * 0.32 + gTri(vGWorld, w, 13.0) * 0.18;
         diffuseColor.rgb *= 1.0 + ${amp.toFixed(3)} * (d - 0.5) * 2.0;
         ${terrain ? `// 땅: 물(파란 칸)은 물결, 가파른 면은 조금 어둡게
-        float wet = step(0.25, diffuseColor.b - max(diffuseColor.r, diffuseColor.g * 0.85)) * step(0.85, w.y);
+        float wet = step(diffuseColor.r * 2.2, diffuseColor.b) * step(diffuseColor.g * 1.4, diffuseColor.b) * step(0.3, diffuseColor.b) * step(0.85, w.y);
         float wv = gNoise(vGWorld.xz * 1.6 + vec2(uTime * 0.6, uTime * 0.35)) * gNoise(vGWorld.xz * 2.3 - vec2(uTime * 0.4, -uTime * 0.5));
         diffuseColor.rgb += wet * vec3(0.35, 0.45, 0.5) * smoothstep(0.3, 0.6, wv);
         diffuseColor.rgb *= mix(1.0, 0.86, smoothstep(0.55, 0.15, w.y) * (1.0 - wet) * 0.6);` : ''}
@@ -69,7 +69,7 @@ const SKY = { mesh: null, u: null };
 // 사냥터 빛 이름 → 하늘 모습 (낮·밤·굴 속)
 const SKY_KIND = {
   village: 'day', grass: 'day', camp: 'day', desert: 'day', glacier: 'day', winter: 'day', luna: 'day', castle: 'day',
-  lunahall: 'night', maple: 'night', dojo: 'night', mushroom: 'night', paradise: 'night', darkland: 'dusk',
+  lunahall: 'night', maple: 'night', dojo: 'night', mushroom: 'night', paradise: 'night', darkland: 'dusk', hongwol: 'haze',
   cave: 'dark', lava: 'dark', thorn: 'void', ruins: 'dusk', royal: 'night', sea: 'dark', mine: 'dark', oblivion: 'void',
 };
 const SKY_SET = {
@@ -78,6 +78,7 @@ const SKY_SET = {
   night: { top: '#050a1c', cloud: 0.35, star: 1.0, sun: 0.0 },
   dark:  { top: '#020308', cloud: 0.0, star: 0.0, sun: 0.0 },
   void:  { top: '#04020c', cloud: 0.0, star: 0.7, sun: 0.0 },
+  haze:  { top: '#6a4aa8', cloud: 0.0, star: 0.0, sun: 0.0 },
 };
 export function buildSky(scene) {
   const u = {

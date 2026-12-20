@@ -23,6 +23,7 @@ export const TH = {
   ruins:    { key: 'ruins',    floor: ['#5a5650', '#625e57', '#534f4a'], wall: '#3a3630', wall2: '#46413a', block: 'ruin' },   // 폐허 미궁
   royal:    { key: 'royal',    floor: ['#d8d0c0', '#e0d8c8', '#d0c8b8'], wall: '#6a5a7a', wall2: '#76668a', block: 'pillar' }, // 루나캐슬 안
   paradise: { key: 'paradise', floor: ['#3e5a4a', '#446252', '#385444'], wall: '#1e2a3a', wall2: '#263446', top: '#36503e', top2: '#3c5844', block: 'cherry' }, // 파라다이스: 달밤 벚꽃
+  hongwol:  { key: 'hongwol',  floor: ['#a898d2', '#b0a2da', '#a08ec8'], wall: '#4e3480', wall2: '#5a3e8e', top: '#9a88c8', top2: '#a292d0', block: 'ruin' }, // 홍월단: 보랏빛 돌 폐허
   sea:      { key: 'sea',      floor: ['#2a6a7a', '#307282', '#266270'], wall: '#0e2a44', wall2: '#14344e', block: 'crystal' },   // 아틀란티스: 바다 밑 모래·돌
   mine:     { key: 'mine',     floor: ['#4a4e5a', '#525663', '#444852'], wall: '#262a36', wall2: '#2e3240', block: 'crystal' },   // 광산: 푸른 수정 박힌 바위
   oblivion: { key: 'oblivion', floor: ['#2a2038', '#302640', '#261c32'], wall: '#120c1c', wall2: '#1a1226', block: 'crystal' },   // 망각화: 보랏빛 어둠

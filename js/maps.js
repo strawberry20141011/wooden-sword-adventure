@@ -64,6 +64,9 @@ export const AREAS = {
       { m: 'samurai',    lv: [36, 40], flag: 'boss_dojo', stage: true },
     ],
   },
+  // 홍월단 (위키 「비릿한 피 냄새 뒤로 번지는 아찔한 벚꽃 향」 80 - 120 레벨, 영상 「낙화참 각성 방법 총정리」):
+  //   무사관 숨겨진 길(푸른 불 복도) → 단단한 벽(25M)을 부숨 → 보랏빛 폐허. 선혈의 사무라이 3마리, 비석, 사무라이들의 성배
+  hongwol: { name: '홍월단', theme: 'hongwol', w: 64, h: 62, base: 5 },
   glacier: {
     name: '파라밤 빙하', theme: 'glacier', w: 110, h: 44, spawnPt: true, base: 1.5,
     zones: [{ m: 'snowman', lv: [40, 45], x: [0.12, 0.97], n: 24 }],
@@ -220,11 +223,11 @@ export function recLevel(key) { return REC[key] ?? 1; }
 
 // 모습(바닥·절벽 색) 이름. floortex.js의 TH와 같은 이름
 export const THEMES = ['', 'grass', 'camp', 'cave', 'desert', 'lava', 'maple', 'dojo', 'glacier', 'winter', 'castle', 'thorn', 'village',
-  'lunahall', 'luna', 'darkland', 'mushroom', 'ruins', 'royal', 'paradise', 'sea', 'mine', 'oblivion'];
+  'lunahall', 'luna', 'darkland', 'mushroom', 'ruins', 'royal', 'paradise', 'sea', 'mine', 'oblivion', 'hongwol'];
 const THI = Object.fromEntries(THEMES.map((k, i) => [k, i]));
 // 절벽 높이 (땅에서 몇 칸 위까지)
 const CLIFF = { grass: 11, camp: 11, cave: 7, desert: 13, lava: 7, maple: 10, dojo: 7, glacier: 10, winter: 11, castle: 14, thorn: 6, village: 6,
-  lunahall: 9, luna: 8, darkland: 16, mushroom: 12, ruins: 7, royal: 13, paradise: 10, sea: 8, mine: 10, oblivion: 8 };
+  lunahall: 9, luna: 8, darkland: 16, mushroom: 12, ruins: 7, royal: 13, paradise: 10, sea: 8, mine: 10, oblivion: 8, hongwol: 9 };
 
 function rngFrom(str) {
   let h = 2166136261;
@@ -1221,6 +1224,36 @@ const SETUP = {
     m.palaceStart = { x: cx + 0.5, y: gy + 3 };
     return { start: { x: W - 3, y: H - 7 }, rough: 0 };
   },
+  // 홍월단: 위 길목(무사관) → 푸른 불 석등이 선 돌 복도(숨겨진 공간) → 단단한 벽 → 보랏빛 폐허 마당
+  hongwol(m, rng) {
+    const W = m.w, H = m.h, cx = 32, wy = 20;
+    fillRect(m, 1, 1, W - 2, H - 2, T.WALL);
+    door(m, 'T', cx, 'dojo');
+    fillRect(m, cx - 3, 1, cx + 2, wy, T.FLOOR, P.STONE);
+    for (const y of [5, 11, 17]) for (const x of [cx - 3, cx + 2]) { m.block(x, y); m.props.push({ type: 'blueLantern', x: x + 0.5, y: y + 0.5 }); }
+    m.npcs.push({ id: 'hwFire', name: '푸른 불', x: cx - 1.6, y: 11.5, noBody: true, talk: '고농도의 마나로 되있는 불인듯하다..' });
+    // 단단한 벽 (위키: 체력 25M). 부수면 길이 열리고, 홍월단을 나가면 다시 막힘
+    const gt = [];
+    for (let x = cx - 3; x <= cx + 2; x++) { m.set(x, wy, T.GATE); gt.push([x, wy]); }
+    m.gates.push({ tiles: gt, flag: 'hongwolWall', bars: false });
+    m.bossRooms.push({ m: 'hardWall', lv: [80, 80], rect: { x0: cx - 3, y0: wy, x1: cx + 2, y1: wy }, cx, cy: wy + 0.5, flag: 'hongwolWall', opens: true, once: true,
+      openMsg: '단단한 벽이 부서졌다! 홍월단으로 가는 길이 열렸어요 (나갔다 오면 다시 막혀요)' });
+    // 마당
+    fillRect(m, 3, wy + 1, W - 4, H - 3, T.FLOOR);
+    fillRect(m, cx - 3, wy + 1, cx + 2, wy + 7, null, P.STONE);
+    // 선혈의 사무라이 3마리 (위키: 5월 18일 업데이트 뒤 홍월단에 3마리)
+    [[4, 21], [23, 40], [42, W - 5]].forEach(([a, b], k) => m.bossRooms.push({ m: 'samurai', lv: [36, 40], rect: { x0: a, y0: wy + 11, x1: b, y1: H - 4 },
+      cx: (a + b) / 2 + 0.5, cy: (wy + 11 + H - 4) / 2 + 0.5, flag: 'hw_sam' + k }));
+    placeAll(m, 'ruinPillar', [[5, wy + 3, { tall: 7 }], [17, wy + 3, { broken: true }], [W - 6, wy + 3, { tall: 8 }], [W - 18, wy + 3, { broken: true }],
+      [cx - 8, wy + 6, { broken: true }], [cx + 8, wy + 6, { tall: 6 }], [14, H - 7, { broken: true }], [W - 15, H - 7, { tall: 7 }], [cx, H - 8, { broken: true }]], 2, 2);
+    placeAll(m, 'bigTree', [[W - 25, wy + 7, { s: 1.0, kind: 'sakura' }], [6, H - 6, { s: 0.8, kind: 'sakura', rot: 1.3 }]], 3, 3);
+    // 비석 (말을 걸면 이야기가 나옴) · 사무라이들의 성배 제단 (일기 두 종류가 있으면 가져가기)
+    prop(m, 'tombstone', 10, wy + 6, 2, 1);
+    m.npcs.push({ id: 'hwStone', name: '비석', x: 10, y: wy + 7.4, noBody: true, talk: '파라다이스는 본래…' });
+    prop(m, 'grailAltar', W - 11, wy + 6, 2, 2);
+    m.npcs.push({ id: 'hwGrail', name: '사무라이들의 성배', x: W - 11, y: wy + 7.6, noBody: true, verb: '가져가기' });
+    return { start: { x: cx, y: 2 }, rough: 0 };
+  },
   // 정적의 낙원: 아래 길(청악관 봉인된 문)에서 들어가는 넓은 마당. 최초의 파라다이스 수장
   silentParadise(m, rng) {
     const W = m.w, H = m.h, cx = W >> 1;
@@ -1246,6 +1279,7 @@ function buildArena(id, A) {
   const m = blank(id, W, H, A.theme, rng);
   m.arena = true; m.gateCols = [];
   door(m, 'L', midY, id === 'dojo' ? 'maple' : 'winter');
+  if (id === 'dojo') door(m, 'B', 9, 'hongwol'); // 숨겨진 공간 → 홍월단
   if (A.spawnPt) addSpawnPt(m, 8, midY + 5.5, 'disc');
   const col = (x, kind, flag) => {
     for (let y = 0; y < H; y++) m.set(x, y, T.WALL);
@@ -1431,6 +1465,7 @@ function buildWorld() {
   pos.castle = place(pos, L, 'winter', 'castle', 5);
   pos.maple = place(pos, L, 'desert', 'maple', 5);
   pos.dojo = place(pos, L, 'maple', 'dojo', 10);
+  pos.hongwol = place(pos, L, 'dojo', 'hongwol', 14);
   pos.field = place(pos, L, 'desert', 'field', 5);
   pos.village = place(pos, L, 'field', 'village', 5);
   // 땅 밑: 고블린 마을 구멍에서 왼쪽으로 굴 → 지하 동굴, 그 아래로 굴 → 용암 호수 → 나락화
@@ -1543,7 +1578,7 @@ function buildWorld() {
   const zi = (id) => AREA_IDS.indexOf(id) + 1;
 
   // 길목 잇기: 두 길목 사이 빈 칸을 길로 파고, 높이는 천천히 바뀜 (계단·오르막)
-  const PAIRS = [['village', 'field'], ['field', 'desert'], ['desert', 'glacier'], ['glacier', 'winter'], ['winter', 'castle'], ['desert', 'maple'], ['maple', 'dojo'],
+  const PAIRS = [['village', 'field'], ['field', 'desert'], ['desert', 'glacier'], ['glacier', 'winter'], ['winter', 'castle'], ['desert', 'maple'], ['maple', 'dojo'], ['dojo', 'hongwol'],
     ['lunaHall', 'luna'], ['luna', 'royal'], ['luna', 'darkland'], ['darkland', 'paradise'], ['paradise', 'cheongak'], ['darkland', 'blizzard'], ['blizzard', 'fallenRuins'], ['blizzard', 'watchFort'], ['darkland', 'mushroom'], ['mushroom', 'ruins'],
     ['paradise', 'cliffMine'], ['lunaHall', 'unknownLake'], ['unknownLake', 'atlantis'], ['atlantis', 'atlDeep'], ['atlDeep', 'atlMine'], ['atlDeep', 'atlGate1'], ['atlGate1', 'atlGate2'], ['atlGate2', 'atlGate3'], ['mushroom', 'forgottenCave'], ['forgottenCave', 'oblivion'], ['oblivion', 'silence'], ['silence', 'throne'], ['oblivion', 'abandonedMine'], ['cheongak', 'palace'], ['cheongak', 'silentParadise']];
   const edgeOf = (id, d) => {
@@ -1559,7 +1594,7 @@ function buildWorld() {
     const ha = m.hgt[idx(ea.x, ea.y)], hb = m.hgt[idx(eb.x, eb.y)];
     const hor = da.side === 'L' || da.side === 'R';
     const s0 = hor ? ea.x : ea.y, s1 = hor ? eb.x : eb.y, dir = Math.sign(s1 - s0), len = Math.abs(s1 - s0);
-    const stone = b === 'dojo' || b === 'royal' || b === 'cheongak'; // 루나캐슬 가는 길은 돌계단
+    const stone = b === 'dojo' || b === 'royal' || b === 'cheongak' || b === 'hongwol'; // 루나캐슬 가는 길은 돌계단
     for (let k = 1; k < len; k++) {
       const s = s0 + dir * k, f = k / len, h = ha + (hb - ha) * f;
       for (let o = -2; o <= 1; o++) {
@@ -1652,7 +1687,7 @@ function buildWorld() {
   m.starts.village = m.spawn;
   for (const id of AREA_IDS) if (AREAS[id].instance) m.starts[id] = { x: pos[id].x + L[id].center.x + 0.5, y: pos[id].y + L[id].center.y + 8.5 };
   m.raidCenter = Object.fromEntries(AREA_IDS.filter(id => AREAS[id].instance).map(id => [id, { x: pos[id].x + L[id].center.x + 0.5, y: pos[id].y + L[id].center.y + 0.5 }]));
-  for (const [id, from] of [['field', 'village'], ['desert', 'field'], ['glacier', 'desert'], ['winter', 'glacier'], ['castle', 'winter'], ['maple', 'desert'], ['dojo', 'maple'],
+  for (const [id, from] of [['field', 'village'], ['desert', 'field'], ['glacier', 'desert'], ['winter', 'glacier'], ['castle', 'winter'], ['maple', 'desert'], ['dojo', 'maple'], ['hongwol', 'dojo'],
     ['luna', 'lunaHall'], ['royal', 'luna'], ['darkland', 'luna'], ['paradise', 'darkland'], ['cheongak', 'paradise'], ['blizzard', 'darkland'], ['fallenRuins', 'blizzard'], ['watchFort', 'blizzard'], ['mushroom', 'darkland'], ['ruins', 'mushroom'],
     ['cliffMine', 'paradise'], ['unknownLake', 'lunaHall'], ['atlantis', 'unknownLake'], ['atlDeep', 'atlantis'], ['atlMine', 'atlDeep'], ['atlGate1', 'atlDeep'], ['atlGate2', 'atlGate1'], ['atlGate3', 'atlGate2'],
     ['forgottenCave', 'mushroom'], ['oblivion', 'forgottenCave'], ['silence', 'oblivion'], ['throne', 'silence'], ['abandonedMine', 'oblivion'], ['palace', 'cheongak'], ['silentParadise', 'cheongak']]) m.starts[id] = inside(id, L[id].doors[from]);

@@ -53,6 +53,7 @@ G.hooks.onZone = (id, prev, quiet) => {
   const A = AREAS[id], b = $('area-banner');
   // 아틀란티스 관문에서 나오면 문이 다시 닫힘 (들어갈 때마다 열쇠 하나)
   if (prev && AREAS[prev] && AREAS[prev].key && id === AREAS[prev].up) G.flags['key_' + prev] = false;
+  if (prev === 'hongwol' && id !== 'hongwol') G.flags.hongwolWall = false; // 홍월단: 나가면 단단한 벽이 다시 막음
   if (prev === 'palace') G.flags.palaceCharm = false; // 수장의 궁전: 나가면 부적도 다시 받을 수 있음 (용력석을 또 넣어야 함)
   const lvs = [...(A.zones || []), ...(A.rooms || []), ...(A.boss ? [A.boss] : [])].map(z => recLevel(z.m));
   const rec = lvs.length ? Math.min(...lvs) : 0;
@@ -117,7 +118,7 @@ addEventListener('keydown', (e) => {
   else if (k === '3') useLunaItem(G.player.items.tpBookPlus ? 'tpBookPlus' : 'tpBook');
   else if (k === '4') useLunaItem('tp');
   else if (k === 'f') {
-    const n = nearNpc(); if (n) { if (n.id === 'paradiseNpc' && G.hooks.paradiseTalk && G.hooks.paradiseTalk()) return; if (n.id === 'palaceAltar') { G.hooks.palaceAltar(); return; } if (n.talk) { notify(`💬 ${n.name}: 「${n.talk}」`, '#ffd8e8'); return; } if (n.useItem || n.sellSkill) { npcUse(n); return; } UI.npcName = n.name; openWin(n.id); return; }
+    const n = nearNpc(); if (n) { if (n.id === 'paradiseNpc' && G.hooks.paradiseTalk && G.hooks.paradiseTalk()) return; if (n.id === 'palaceAltar') { G.hooks.palaceAltar(); return; } if (n.id === 'hwGrail') { G.hooks.hwGrail(); return; } if (n.talk) { notify(`💬 ${n.name}: 「${n.talk}」`, '#ffd8e8'); return; } if (n.useItem || n.sellSkill) { npcUse(n); return; } UI.npcName = n.name; openWin(n.id); return; }
     // 스폰 설정 자리
     const p = G.player, sp = G.map.spawnPts.find(s => Math.hypot(s.x - p.x, s.y - p.y) < 2.6);
     if (sp) {
