@@ -45,13 +45,18 @@ export function srcFrom(ref, key, area) {
 function send(t, extra) { if (NET.ch) NET.ch.send({ type: 'broadcast', event: 'n', payload: { t, f: myId(), ...extra } }); }
 
 function join(area) {
-  NET.area = area; NET.ready = false; NET.peers = {}; NET.hostId = null;
+  NET.area = area; NET.ready = false; NET.settled = false; NET.peers = {}; NET.hostId = null;
   NET.joinAt = Date.now();
   const ch = ON.sb.channel('area:' + area, { config: { presence: { key: myId() }, broadcast: { self: false } } });
   NET.ch = ch;
   ch.on('presence', { event: 'sync' }, () => { if (NET.ch === ch) onPresence(ch.presenceState()); });
   ch.on('broadcast', { event: 'n' }, ({ payload }) => { if (NET.ch === ch && payload && payload.f !== myId()) onMsg(payload); });
-  ch.subscribe((s) => { if (s === 'SUBSCRIBED' && NET.ch === ch) ch.track({ name: ON.name, joinAt: NET.joinAt }); });
+  ch.subscribe((s) => {
+    if (s !== 'SUBSCRIBED' || NET.ch !== ch) return;
+    ch.track({ name: ON.name, joinAt: NET.joinAt });
+    // 먼저 와 있던 사람 목록이 다 올 때까지 잠깐 기다린 뒤에 방장을 정함 (그 전에 몹을 만들면 보스가 둘이 됨)
+    setTimeout(() => { if (NET.ch === ch) { NET.settled = true; onPresence(ch.presenceState()); } }, 1500);
+  });
 }
 function leave() {
   if (!NET.ch) return;
@@ -80,7 +85,8 @@ function onPresence(st) {
   NET.peers = peers;
   const wasHost = NET.hostId === myId();
   NET.hostId = host;
-  NET.ready = true;
+  NET.ready = NET.settled;
+  if (!NET.ready) return;
   // 방장이 됐거나, 나간 사람이 있으면: 주인 없는 몹을 내가 맡음
   if (host === myId() && (!wasHost || gone.length)) for (const m of G.monsters) if (m.mirror && (!peers[m.owner])) adopt(m);
 }
@@ -144,10 +150,11 @@ export function netTick(dt) {
   }
   if ((tO -= dt) <= 0) {
     tO = 0.5;
-    // 소식이 끊긴 몹: 방장이면 맡고, 아니면 치움
+    // 소식이 끊긴 몹: 방장이거나 내 가까이 있으면 내가 맡고(안 사라지게), 멀면 치움
     for (const m of G.monsters.slice()) {
       if (!m.mirror || G.time - (m.seen || 0) < LOST) continue;
-      if (NET.hostId === myId()) adopt(m); else G.monsters.splice(G.monsters.indexOf(m), 1);
+      const nearMe = Math.hypot(m.x - p.x, m.y - p.y) < 25 || (m.room && p.x >= m.room.x0 - 1 && p.x <= m.room.x1 + 2 && p.y >= m.room.y0 - 1 && p.y <= m.room.y1 + 2);
+      if (NET.hostId === myId() || nearMe) adopt(m); else G.monsters.splice(G.monsters.indexOf(m), 1);
     }
   }
   // 다른 사람 위치를 부드럽게

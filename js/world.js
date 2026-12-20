@@ -1239,6 +1239,15 @@ function mirrorIn(s, from, owned) {
   const p = G.player;
   if (!s || !p || s.a !== p.area || !MONSTERS[s.k]) return;
   let m = G.monsters.find(x => x.id === s.i);
+  // 같은 보스 방에 보스가 둘이면 하나만 남김 (이름표가 앞선 쪽)
+  if (!m && s.s && s.s[0] === 'b') {
+    const room = srcFrom(s.s, s.k, s.a);
+    const dup = G.monsters.find(x => x.src === room && x.id !== s.i && !x.dead);
+    if (dup) {
+      if (!dup.mirror && dup.id < s.i) return;          // 내 보스가 앞섬: 남의 것은 무시
+      G.monsters.splice(G.monsters.indexOf(dup), 1);    // 남의 보스가 앞섬: 내 것을 치움
+    }
+  }
   if (!m) {
     const src = srcFrom(s.s || '', s.k, s.a);
     m = makeMonster(s.k, s.l, s.x, s.y, src);

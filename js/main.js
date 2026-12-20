@@ -341,6 +341,19 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+// 창을 내리거나 다른 탭으로 가면 브라우저가 화면 그리기를 멈춤 → 온라인이면 그림 없이 게임만 계속 돌림
+// (내가 맡은 몹·보스가 다른 사람 화면에서 멈추거나 사라지지 않게)
+try {
+  const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })));
+  tick.onmessage = () => {
+    const now = performance.now();
+    if (!running || !ON.user || now - lastT < 150) return; // 화면이 그려지고 있으면 그쪽이 함
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    if (!G.paused) update(dt);
+    netTick(dt);
+  };
+} catch { /* 무시 */ }
 
 // ---------- 시작 화면 ----------
 function showTitle() {
