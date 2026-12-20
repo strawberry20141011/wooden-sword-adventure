@@ -1,5 +1,6 @@
-// 사람끼리 거래 게시판: 내놓을 것을 올리면 (가방에서 빠져서 맡겨짐) 다른 사람이 원하는 것을 주고 가져감
-// 올린 사람은 다음에 거래 창을 열 때 대가를 자동으로 받아요
+// 사람끼리 거래 (원작처럼 1:1 실시간 거래 창)
+// 접속한 사람에게 거래 요청 → 상대가 수락하면 거래 창이 열림 → 서로 물건을 올림
+// 둘 다 「수락」을 누르면 칸이 초록색이 되고 10초를 센 뒤 바뀜. 그 사이 물건을 바꾸면 수락이 풀림
 import { G } from './state.js';
 import { MATERIALS, CONSUMABLES, WEAPONS, ACCESSORIES } from './data.js';
 import { itemName, itemIcon, CONS_ICON } from './loot.js';
@@ -8,17 +9,26 @@ import { recalc } from './player.js';
 import { ON } from './online.js';
 import { save } from './save.js';
 
-const M = { tab: 'board', list: [], mine: [], give: [], want: [], msg: '', loading: false, loaded: 0, q: '' };
+export const TRADE_LV = 50; // 원작 메뉴의 「거래 50Lv」
+const COUNT = 10;           // 둘 다 수락하면 세는 초
+const SLOTS = 12;
+
+const M = {
+  ch: null, people: {},      // 접속한 사람들 {id: {name, lv}}
+  out: null,                 // 내가 보낸 요청 {to, name}
+  with: null, name: '',      // 거래 중인 상대
+  mine: [], theirs: [], myOk: false, theirOk: false,
+  count: null, timer: 0, pick: null, msg: '',
+};
 let redraw = () => {};
 export function setMarketRedraw(fn) { redraw = fn; }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Math.round(n).toLocaleString();
-const MAX_N = 1e12;
-const okN = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_N;
+const okN = (n) => Number.isInteger(n) && n >= 1 && n <= 1e12;
 
-// ---------- 물건 한 줄 ----------
-// {k:'m', name, n} 재료 · {k:'i', id, n} 포션·강방 같은 소모품 · {k:'g', n} 골드 · {k:'b', item} 가방의 무기·장신구
+// ---------- 물건 ----------
+// {k:'m', name, n} 재료 · {k:'i', id, n} 포션·강방 · {k:'g', n} 골드 · {k:'b', item} 가방의 무기·장신구
 function valid(e) {
   if (!e || typeof e !== 'object') return false;
   if (e.k === 'm') return typeof e.name === 'string' && !!MATERIALS[e.name] && okN(e.n);
@@ -28,208 +38,239 @@ function valid(e) {
     const it = e.item;
     if (!it || typeof it !== 'object') return false;
     const T = it.kind === 'weapon' ? WEAPONS : it.kind === 'acc' ? ACCESSORIES : null;
-    return !!T && Number.isInteger(it.tier) && !!T[it.tier] && Number.isInteger(it.plus || 0) && (it.plus || 0) >= 0 && (it.plus || 0) <= 50
+    const plus = it.plus || 0;
+    return !!T && Number.isInteger(it.tier) && !!T[it.tier] && Number.isInteger(plus) && plus >= 0 && plus <= 50
       && typeof it.q === 'number' && it.q >= 0 && it.q <= 100;
   }
   return false;
 }
-const validList = (l) => Array.isArray(l) && l.length > 0 && l.length <= 10 && l.every(valid);
+const validList = (l) => Array.isArray(l) && l.length <= SLOTS && l.every(valid);
+const icon = (e) => e.k === 'm' ? MATERIALS[e.name].icon : e.k === 'i' ? (CONS_ICON[e.id] || '🧪') : e.k === 'g' ? '💰' : itemIcon(e.item);
+const nameOf = (e) => e.k === 'm' ? e.name : e.k === 'i' ? CONSUMABLES[e.id].name : e.k === 'g' ? '골드' : itemName(e.item);
+const textOf = (e) => `${nameOf(e)}${e.k === 'b' ? ` (품질 ${Math.round(e.item.q)})` : ` ×${fmt(e.n)}`}`;
+const clean = (e) => e.k === 'b' ? { k: 'b', item: { ...e.item } } : e.k === 'g' ? { k: 'g', n: e.n } : e.k === 'm' ? { k: 'm', name: e.name, n: e.n } : { k: 'i', id: e.id, n: e.n };
+const sameThing = (a, b) => a.k === b.k && a.name === b.name && a.id === b.id;
 
-function label(e) {
-  if (e.k === 'm') return `${MATERIALS[e.name].icon} ${esc(e.name)} ×${fmt(e.n)}`;
-  if (e.k === 'i') return `${CONS_ICON[e.id] || '🧪'} ${esc(CONSUMABLES[e.id].name)} ×${fmt(e.n)}`;
-  if (e.k === 'g') return `💰 ${fmt(e.n)} G`;
-  return `${itemIcon(e.item)} ${esc(itemName(e.item))} <small class="dim">(품질 ${Math.round(e.item.q)})</small>`;
-}
-const labels = (l) => l.map(label).join(' · ');
-
-function have(e) {
+function owned(k, v) {
   const p = G.player;
-  if (e.k === 'm') return (p.mats[e.name] || 0) >= e.n;
-  if (e.k === 'i') return (p.items[e.id] || 0) >= e.n;
-  if (e.k === 'g') return (p.gold || 0) >= e.n;
-  return false; // 무기·장신구는 받고 싶은 것으로 못 고름
+  if (k === 'm') return p.mats[v] || 0;
+  if (k === 'i') return p.items[v] || 0;
+  if (k === 'g') return p.gold || 0;
+  return 0;
 }
+const stillHave = (e) => e.k === 'b' ? G.player.bag.includes(e.ref) : owned(e.k, e.k === 'm' ? e.name : e.id) >= e.n;
 function take(e) {
   const p = G.player;
   if (e.k === 'm') { p.mats[e.name] -= e.n; if (p.mats[e.name] <= 0) delete p.mats[e.name]; }
   else if (e.k === 'i') p.items[e.id] -= e.n;
   else if (e.k === 'g') p.gold -= e.n;
-  else if (e.k === 'b') { const i = p.bag.indexOf(e.ref); if (i >= 0) p.bag.splice(i, 1); }
+  else { const i = p.bag.indexOf(e.ref); if (i >= 0) p.bag.splice(i, 1); }
 }
 function giveMe(e) {
   const p = G.player;
   if (e.k === 'm') p.mats[e.name] = (p.mats[e.name] || 0) + e.n;
   else if (e.k === 'i') p.items[e.id] = (p.items[e.id] || 0) + e.n;
   else if (e.k === 'g') p.gold = (p.gold || 0) + e.n;
-  else if (e.k === 'b') p.bag.push({ ...e.item });
+  else p.bag.push({ ...e.item });
 }
-const clean = (e) => e.k === 'b' ? { k: 'b', item: e.item } : e.k === 'g' ? { k: 'g', n: e.n } : e.k === 'm' ? { k: 'm', name: e.name, n: e.n } : { k: 'i', id: e.id, n: e.n };
 
-// ---------- 서버 ----------
-async function rpc(fn, args) {
-  const { data, error } = await ON.sb.rpc(fn, args);
-  if (error) throw error;
-  return data;
+// ---------- 접속·메시지 ----------
+const send = (t, to, extra = {}) => M.ch && M.ch.send({ type: 'broadcast', event: 'm', payload: { t, to, from: ON.user.id, name: ON.name, ...extra } });
+
+export function joinLobby() {
+  if (!ON.user || M.ch) return;
+  M.ch = ON.sb.channel('lobby', { config: { presence: { key: ON.user.id }, broadcast: { self: false } } });
+  M.ch.on('presence', { event: 'sync' }, () => {
+    const st = M.ch.presenceState(), people = {};
+    for (const [id, arr] of Object.entries(st)) if (id !== ON.user.id && arr[0]) people[id] = { name: String(arr[0].name || '?').slice(0, 12), lv: +arr[0].lv || 1 };
+    M.people = people;
+    if (M.with && !people[M.with]) endTrade('상대가 나갔어요');
+    redraw();
+  });
+  M.ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (payload && payload.to === ON.user.id) onMsg(payload); });
+  M.ch.subscribe((s) => { if (s === 'SUBSCRIBED') M.ch.track({ name: ON.name, lv: G.player ? G.player.lv : 1 }); });
 }
-export async function loadMarket() {
-  if (!ON.user || M.loading) return;
-  M.loading = true; redraw();
-  try {
-    const [open, mine] = await Promise.all([
-      ON.sb.from('offers').select('*').eq('status', 'open').order('created_at', { ascending: false }).limit(200),
-      ON.sb.from('offers').select('*').eq('seller', ON.user.id).in('status', ['open', 'taken']).order('created_at', { ascending: false }),
-    ]);
-    if (open.error || mine.error) throw open.error || mine.error;
-    M.list = open.data.filter(o => o.seller !== ON.user.id && validList(o.give) && validList(o.want));
-    M.mine = mine.data;
-    // 누가 가져간 내 거래: 대가 받기
-    for (const o of M.mine.filter(o => o.status === 'taken')) {
-      try {
-        const r = await rpc('claim_offer', { p_id: o.id });
-        if (validList(r.want)) r.want.forEach(giveMe);
-        notify(`🤝 ${r.buyer || '누군가'}님이 거래했어요! 받은 것: ${r.want.map(e => label(e).replace(/<[^>]+>/g, '')).join(', ')}`, '#9fffb0');
-      } catch (e) { console.warn(e); }
-    }
-    if (M.mine.some(o => o.status === 'taken')) { M.mine = M.mine.filter(o => o.status === 'open'); recalc(G.player); save(); }
-    M.loaded = Date.now();
-  } catch (e) {
-    console.warn(e); M.msg = '거래 목록을 못 불러왔어요';
+export function leaveLobby() {
+  if (M.with) { send('cancel', M.with); endTrade(); }
+  if (M.ch) { ON.sb.removeChannel(M.ch); M.ch = null; }
+  M.people = {}; M.out = null; hideReq();
+}
+export function updateLobbyLv() { if (M.ch) M.ch.track({ name: ON.name, lv: G.player ? G.player.lv : 1 }); }
+
+function onMsg(m) {
+  const from = m.from, name = String(m.name || '?').slice(0, 12);
+  if (m.t === 'req') {
+    if (M.with || reqFrom) { send('ans', from, { ok: false, why: 'busy' }); return; }
+    if (!G.player || G.player.lv < TRADE_LV) { send('ans', from, { ok: false, why: 'lv' }); return; }
+    showReq(from, name);
+  } else if (m.t === 'reqCancel') {
+    if (reqFrom === from) hideReq();
+  } else if (m.t === 'ans') {
+    if (!M.out || M.out.to !== from) return;
+    M.out = null;
+    if (m.ok) startTrade(from, name);
+    else { M.msg = m.why === 'busy' ? `${esc(name)}님은 지금 다른 거래 중이에요` : m.why === 'lv' ? `${esc(name)}님은 아직 ${TRADE_LV}레벨이 안 됐어요` : `${esc(name)}님이 거래를 거절했어요`; redraw(); }
+  } else if (from === M.with) {
+    if (m.t === 'offer') {
+      if (!validList(m.items)) return;
+      M.theirs = m.items; unAccept();
+    } else if (m.t === 'ok') {
+      M.theirOk = !!m.on && m.sig === sig(M.theirs, M.mine);
+      checkCount();
+    } else if (m.t === 'cancel') endTrade(`${esc(M.name)}님이 거래를 취소했어요`);
   }
-  M.loading = false; redraw();
+}
+
+// 받은 요청 (게임 화면 위에 뜸)
+let reqFrom = null;
+function showReq(from, name) {
+  reqFrom = from;
+  let el = document.getElementById('trade-req');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'trade-req'; document.body.appendChild(el);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b || !reqFrom) return;
+      const f = reqFrom, n = el.dataset.name; hideReq();
+      if (b.dataset.v === 'yes') { send('ans', f, { ok: true }); startTrade(f, n); }
+      else send('ans', f, { ok: false });
+    });
+  }
+  el.dataset.name = name;
+  el.innerHTML = `🤝 <b>${esc(name)}</b>님이 거래를 요청했어요 <button data-v="yes">수락</button><button data-v="no">거절</button>`;
+  el.classList.remove('hidden');
+}
+function hideReq() { reqFrom = null; document.getElementById('trade-req')?.classList.add('hidden'); }
+
+// ---------- 거래 진행 ----------
+const sig = (a, b) => JSON.stringify([a.map(clean), b.map(clean)]);
+function startTrade(id, name) {
+  M.with = id; M.name = name; M.mine = []; M.theirs = []; M.myOk = M.theirOk = false; M.count = null; M.pick = null; M.msg = '';
+  window.dispatchEvent(new CustomEvent('open-trade'));
+  redraw();
+}
+function endTrade(msg) {
+  clearInterval(M.timer); M.timer = 0;
+  M.with = null; M.mine = []; M.theirs = []; M.myOk = M.theirOk = false; M.count = null; M.pick = null;
+  if (msg) { M.msg = msg; notify('🤝 ' + msg.replace(/<[^>]+>/g, ''), '#ffe9a0'); }
+  redraw();
+}
+function unAccept() { M.myOk = false; M.theirOk = false; checkCount(); }
+function sendOffer() { send('offer', M.with, { items: M.mine.map(clean) }); unAccept(); }
+function checkCount() {
+  if (M.myOk && M.theirOk) {
+    if (M.count == null) {
+      M.count = COUNT;
+      M.timer = setInterval(() => {
+        M.count--;
+        const el = document.querySelector('.tw-count');
+        if (el) el.textContent = M.count;
+        if (M.count <= 0) finish();
+      }, 1000);
+    }
+  } else { clearInterval(M.timer); M.timer = 0; M.count = null; }
+  redraw();
+}
+function finish() {
+  clearInterval(M.timer); M.timer = 0;
+  if (!M.mine.every(stillHave)) { send('cancel', M.with); endTrade('올린 물건이 모자라서 거래가 취소됐어요'); return; }
+  const got = M.theirs, gave = M.mine, who = M.name;
+  gave.forEach(take); got.forEach(giveMe);
+  recalc(G.player); save();
+  endTrade();
+  M.msg = `${esc(who)}님과 거래했어요! 받은 것: ${got.map(e => esc(textOf(e))).join(', ') || '없음'}`;
+  notify(`🤝 ${who}님과 거래 완료`, '#9fffb0');
+  redraw();
 }
 
 // ---------- 창 ----------
-function giveOptions() {
-  const p = G.player, o = [];
-  for (const [n, c] of Object.entries(p.mats)) if (c > 0 && MATERIALS[n]) o.push([`m|${n}`, `${MATERIALS[n].icon} ${n} (${fmt(c)}개)`]);
-  for (const [id, c] of Object.entries(p.items)) if (c > 0 && CONSUMABLES[id]) o.push([`i|${id}`, `${CONS_ICON[id] || '🧪'} ${CONSUMABLES[id].name} (${fmt(c)}개)`]);
-  if (p.gold > 0) o.push(['g|', `💰 골드 (${fmt(p.gold)} G)`]);
-  p.bag.forEach((it, i) => { if (!M.give.some(g => g.ref === it)) o.push([`b|${i}`, `${itemIcon(it)} ${itemName(it)} (품질 ${Math.round(it.q)})`]); });
-  return o;
+function invCells() {
+  const p = G.player, out = [];
+  const used = (k, v) => M.mine.filter(e => e.k === k && (e.name === v || e.id === v)).reduce((s, e) => s + e.n, 0);
+  const cell = (k, v, ic, nm, n) => `<div class="tw-cell" data-act="twPick" data-k="${k}" data-v="${esc(v)}" title="${esc(nm)}"><span class="ic">${ic}</span><small>${esc(nm)}</small>${n != null ? `<b>×${fmt(n)}</b>` : ''}</div>`;
+  if (p.gold - used('g') > 0) out.push(cell('g', '', '💰', '골드', p.gold - used('g')));
+  for (const [id, c] of Object.entries(p.items)) { const n = c - used('i', id); if (n > 0 && CONSUMABLES[id]) out.push(cell('i', id, CONS_ICON[id] || '🧪', CONSUMABLES[id].name, n)); }
+  for (const [nm, c] of Object.entries(p.mats)) { const n = c - used('m', nm); if (n > 0 && MATERIALS[nm]) out.push(cell('m', nm, MATERIALS[nm].icon, nm, n)); }
+  p.bag.forEach((it, i) => { if (!M.mine.some(e => e.ref === it)) out.push(cell('b', String(i), itemIcon(it), itemName(it), null)); });
+  return out.join('') || '<div class="dim">가진 게 없어요</div>';
 }
-function wantOptions() {
-  const o = [['g|', '💰 골드']];
-  for (const id of Object.keys(CONSUMABLES)) o.push([`i|${id}`, `${CONS_ICON[id] || '🧪'} ${CONSUMABLES[id].name}`]);
-  for (const n of Object.keys(MATERIALS)) o.push([`m|${n}`, `${MATERIALS[n].icon} ${n}`]);
-  return o;
-}
-const sel = (id, opts) => `<select id="${id}" class="mkt-sel">${opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select>`;
-const pick = (l, side) => l.map((e, i) => `<span class="mkt-chip">${label(e)} <button class="sm" data-act="mkDel" data-side="${side}" data-i="${i}">✕</button></span>`).join('') || '<span class="dim">아직 없음</span>';
+const offerCells = (l, mine) => l.map((e, i) => `<div class="tw-cell"${mine ? ` data-act="twDel" data-i="${i}" title="눌러서 빼기"` : ` title="${esc(textOf(e))}"`}><span class="ic">${icon(e)}</span><small>${esc(nameOf(e))}</small>${e.k !== 'b' ? `<b>×${fmt(e.n)}</b>` : `<b>품질 ${Math.round(e.item.q)}</b>`}</div>`).join('');
 
 export function marketHtml() {
   if (!ON.user) return '<div class="dim">로그인해야 사람끼리 거래를 할 수 있어요</div>';
-  if (!M.loaded && !M.loading) setTimeout(loadMarket, 0);
-  const tb = (k, t) => `<button class="sm${M.tab === k ? ' on' : ''}" data-act="mkTab" data-t="${k}">${t}</button>`;
-  let body = '';
-  if (M.tab === 'board') {
-    const q = M.q.trim();
-    const list = M.list.filter(o => !q || JSON.stringify(o.give).includes(q) || o.seller_name.includes(q));
-    body = `<div class="trtop"><input id="mk-q" class="trq" placeholder="물건·사람 이름 검색" value="${esc(M.q)}"> <button class="sm" data-act="mkReload">🔄 새로 보기</button></div>
-      <div class="trlist">${list.map(o => {
-        const ok = o.want.every(have);
-        return `<div class="trrow"><span class="tri">🤝</span>
-          <div class="trt"><b>${esc(o.seller_name)}</b>님이 내놓음: ${labels(o.give)}<br><small class="trd">원하는 것: ${labels(o.want)}</small></div>
-          <div class="skb"><button class="sm" data-act="mkAccept" data-id="${o.id}" ${ok ? '' : 'disabled title="원하는 것이 모자라요"'}>거래하기</button></div></div>`;
-      }).join('') || `<div class="dim">${M.loading ? '불러오는 중…' : '올라온 거래가 없어요'}</div>`}</div>`;
-  } else if (M.tab === 'mine') {
-    body = `<div class="trlist">${M.mine.map(o => `<div class="trrow"><span class="tri">📦</span>
-        <div class="trt">내놓음: ${labels(o.give)}<br><small class="trd">원하는 것: ${labels(o.want)}</small></div>
-        <div class="skb"><button class="sm" data-act="mkCancel" data-id="${o.id}">내리기</button></div></div>`).join('')
-      || `<div class="dim">${M.loading ? '불러오는 중…' : '올린 거래가 없어요'}</div>`}</div>
-      <div class="sub">누가 거래하면 다음에 이 창을 열 때 대가가 자동으로 들어와요. 내리면 맡긴 물건이 돌아와요</div>`;
-  } else {
-    body = `<div class="mkt-post">
-      <div><b>내놓을 것</b> (가방에서 빠져서 거래가 끝날 때까지 맡겨져요)<br>${sel('mk-gs', giveOptions())} <input id="mk-gn" class="mkt-n" type="number" min="1" value="1"> <button class="sm" data-act="mkAddG">넣기</button><div class="mkt-chips">${pick(M.give, 'g')}</div></div>
-      <div><b>받고 싶은 것</b><br>${sel('mk-ws', wantOptions())} <input id="mk-wn" class="mkt-n" type="number" min="1" value="1"> <button class="sm" data-act="mkAddW">넣기</button><div class="mkt-chips">${pick(M.want, 'w')}</div></div>
-      <button data-act="mkPost" ${M.give.length && M.want.length ? '' : 'disabled'}>📤 거래 올리기</button></div>`;
-  }
-  return `<div class="tabs">${tb('board', '🏪 올라온 거래')}${tb('mine', `📦 내가 올린 것 (${M.mine.length})`)}${tb('post', '📤 거래 올리기')}</div>
-    ${M.msg ? `<div class="trmsg">${M.msg}</div>` : ''}${body}`;
-}
-
-function addPick(side) {
   const p = G.player;
-  const [k, v] = (document.getElementById(side === 'g' ? 'mk-gs' : 'mk-ws')?.value || '').split('|');
-  const n = Math.floor(+document.getElementById(side === 'g' ? 'mk-gn' : 'mk-wn')?.value || 0);
-  const list = side === 'g' ? M.give : M.want;
-  if (!k) return;
-  if (list.length >= 10) { M.msg = '10가지까지만 넣을 수 있어요'; return; }
-  let e;
-  if (k === 'b') { const it = p.bag[+v]; if (!it) return; e = { k: 'b', item: { ...it }, ref: it }; }
-  else {
-    if (!okN(n)) { M.msg = '개수를 1 이상으로 넣어 주세요'; return; }
-    e = k === 'g' ? { k: 'g', n } : k === 'm' ? { k: 'm', name: v, n } : { k: 'i', id: v, n };
-    const same = list.find(x => x.k === e.k && x.name === e.name && x.id === e.id);
-    if (same) { same.n += n; e = null; }
+  const msg = M.msg ? `<div class="trmsg">${M.msg}</div>` : '';
+  if (!M.with) {
+    const list = Object.entries(M.people).sort((a, b) => b[1].lv - a[1].lv).map(([id, o]) => {
+      const can = p.lv >= TRADE_LV && o.lv >= TRADE_LV && !M.out;
+      return `<div class="trrow"><span class="tri">👤</span><div class="trt"><b>${esc(o.name)}</b> <small class="dim">Lv ${o.lv}</small></div>
+        <div class="skb"><button class="sm" data-act="twReq" data-id="${esc(id)}" ${can ? '' : 'disabled'}>${M.out && M.out.to === id ? '요청 보냄…' : '거래 요청'}</button></div></div>`;
+    }).join('') || `<div class="dim">${M.ch ? '지금 접속한 사람이 없어요' : '연결하는 중…'}</div>`;
+    return `${msg}<div class="sub">거래는 ${TRADE_LV}레벨부터 할 수 있어요${p.lv < TRADE_LV ? ` (지금 Lv ${p.lv})` : ''} · 접속한 사람에게 거래를 요청하세요</div>
+      ${M.out ? `<div class="trtop">${esc(M.out.name)}님의 대답을 기다리는 중… <button class="sm" data-act="twReqCancel">요청 취소</button></div>` : ''}
+      <div class="trlist">${list}</div>`;
   }
-  if (e) list.push(e);
-  if (side === 'g') { // 가진 것보다 많이 못 내놓음
-    const bad = M.give.find(x => x.k !== 'b' && !have(x));
-    if (bad) { M.msg = '가진 것보다 많이 내놓을 수 없어요'; if (e) M.give.pop(); else bad.n -= n; return; }
+  let pick = '';
+  if (M.pick) {
+    const { k, v, max } = M.pick;
+    const nm = k === 'g' ? '골드' : k === 'm' ? v : CONSUMABLES[v].name;
+    pick = `<div class="tw-pick"><b>${esc(nm)}</b><div class="dim">${fmt(max)}개 보유</div>
+      <input id="tw-n" type="number" min="1" max="${max}" value="1"><div><button class="sm ok" data-act="twPut">넣기</button> <button class="sm no" data-act="twPickNo">취소</button></div></div>`;
   }
-  M.msg = '';
+  return `${msg}<div class="tw">
+    <div class="tw-inv"><div class="tw-h">내 인벤토리</div><div class="tw-grid">${invCells()}</div></div>
+    <div class="tw-mid">
+      <div class="tw-h">${esc(M.name)}</div>
+      <div class="tw-box${M.theirOk ? ' ok' : ''}">${offerCells(M.theirs, false)}</div>
+      <div class="tw-row"><b>${esc(ON.name)}</b><span class="tw-count">${M.count ?? ''}</span>
+        <button class="tw-yes${M.myOk ? ' on' : ''}" data-act="twOk">수락</button><button class="tw-no" data-act="twCancel">취소</button></div>
+      <div class="tw-box${M.myOk ? ' ok' : ''}">${offerCells(M.mine, true)}</div>
+      <div class="sub">물건을 누르면 올라가고, 올린 것을 누르면 빠져요 · 둘 다 수락하면 ${COUNT}초 뒤에 바뀌어요</div>
+    </div>${pick}</div>`;
 }
 
 export function marketAct(act, t) {
-  if (!act || !act.startsWith('mk')) return false;
-  if (act === 'mkTab') { M.tab = t.dataset.t; M.msg = ''; return true; }
-  if (act === 'mkReload') { M.msg = ''; loadMarket(); return true; }
-  if (act === 'mkAddG') { addPick('g'); return true; }
-  if (act === 'mkAddW') { addPick('w'); return true; }
-  if (act === 'mkDel') { (t.dataset.side === 'g' ? M.give : M.want).splice(+t.dataset.i, 1); return true; }
-  if (act === 'mkPost') { post(); return true; }
-  if (act === 'mkAccept') { accept(+t.dataset.id); return true; }
-  if (act === 'mkCancel') { cancel(+t.dataset.id); return true; }
+  if (!act || !act.startsWith('tw')) return false;
+  const p = G.player;
+  if (act === 'twReq') {
+    const id = t.dataset.id, o = M.people[id];
+    if (!o || M.out || M.with) return true;
+    M.out = { to: id, name: o.name }; M.msg = '';
+    send('req', id);
+    setTimeout(() => { if (M.out && M.out.to === id) { send('reqCancel', id); M.out = null; M.msg = `${esc(o.name)}님이 대답하지 않았어요`; redraw(); } }, 20000);
+    return true;
+  }
+  if (act === 'twReqCancel') { if (M.out) send('reqCancel', M.out.to); M.out = null; return true; }
+  if (!M.with) return true;
+  if (act === 'twPick') {
+    if (M.mine.length >= SLOTS) { M.msg = `${SLOTS}칸까지만 올릴 수 있어요`; return true; }
+    const k = t.dataset.k, v = t.dataset.v;
+    if (k === 'b') { const it = p.bag[+v]; if (it) { M.mine.push({ k: 'b', item: { ...it }, ref: it }); sendOffer(); } return true; }
+    const max = owned(k, v) - M.mine.filter(e => e.k === k && (e.name === v || e.id === v)).reduce((s, e) => s + e.n, 0);
+    if (max > 0) M.pick = { k, v, max };
+    return true;
+  }
+  if (act === 'twPickNo') { M.pick = null; return true; }
+  if (act === 'twPut') {
+    const n = Math.floor(+document.getElementById('tw-n')?.value || 0);
+    const { k, v, max } = M.pick || {};
+    M.pick = null;
+    if (!k || !okN(n) || n > max) { M.msg = '개수를 1부터 가진 만큼까지 넣어 주세요'; return true; }
+    const e = k === 'g' ? { k: 'g', n } : k === 'm' ? { k: 'm', name: v, n } : { k: 'i', id: v, n };
+    const same = M.mine.find(x => sameThing(x, e));
+    if (same) same.n += n; else M.mine.push(e);
+    M.msg = ''; sendOffer();
+    return true;
+  }
+  if (act === 'twDel') { M.mine.splice(+t.dataset.i, 1); sendOffer(); return true; }
+  if (act === 'twOk') {
+    if (!M.mine.every(stillHave)) { M.msg = '올린 물건이 모자라요'; return true; }
+    M.myOk = !M.myOk;
+    send('ok', M.with, { on: M.myOk, sig: sig(M.mine, M.theirs) });
+    checkCount();
+    return true;
+  }
+  if (act === 'twCancel') { send('cancel', M.with); endTrade('거래를 취소했어요'); return true; }
   return true;
 }
-export function setMarketSearch(v) { M.q = v; }
-
-async function post() {
-  const give = M.give, want = M.want.map(clean);
-  if (!give.length || !want.length) return;
-  if (give.some(e => e.k !== 'b' && !have(e)) || give.some(e => e.k === 'b' && !G.player.bag.includes(e.ref))) { M.msg = '내놓을 것이 모자라요'; redraw(); return; }
-  give.forEach(take); recalc(G.player); save();
-  M.msg = '올리는 중…'; redraw();
-  try {
-    await rpc('post_offer', { p_give: give.map(clean), p_want: want });
-    M.give = []; M.want = []; M.msg = '거래를 올렸어요!'; M.tab = 'mine';
-    save();
-    await loadMarket();
-  } catch (e) {
-    console.warn(e);
-    give.forEach(giveMe); recalc(G.player); save(); // 실패하면 돌려줌
-    M.give = []; M.msg = /too many/.test(e.message) ? '거래는 20개까지만 올릴 수 있어요' : '거래를 올리지 못했어요';
-  }
-  redraw();
-}
-
-async function accept(id) {
-  const o = M.list.find(x => x.id === id);
-  if (!o || !o.want.every(have)) return;
-  M.msg = '거래하는 중…'; redraw();
-  try {
-    const r = await rpc('accept_offer', { p_id: id });
-    if (!validList(r.give) || !validList(r.want)) throw new Error('bad');
-    r.want.forEach(take); r.give.forEach(giveMe); recalc(G.player); save();
-    M.msg = `거래했어요! 받은 것: ${labels(r.give)}`;
-    notify(`🤝 ${o.seller_name}님과 거래했어요`, '#9fffb0');
-  } catch (e) {
-    console.warn(e); M.msg = '이미 다른 사람이 가져갔거나 내려간 거래예요';
-  }
-  M.list = M.list.filter(x => x.id !== id);
-  redraw();
-}
-
-async function cancel(id) {
-  M.msg = '내리는 중…'; redraw();
-  try {
-    const give = await rpc('cancel_offer', { p_id: id });
-    if (validList(give)) give.forEach(giveMe);
-    recalc(G.player); save();
-    M.msg = '거래를 내리고 맡긴 물건을 돌려받았어요';
-  } catch (e) {
-    console.warn(e); M.msg = '이미 누가 거래한 것 같아요. 새로 보기를 눌러 보세요';
-  }
-  await loadMarket();
-}
+export const inTrade = () => !!M.with;
+export function cancelTrade() { if (M.with) { send('cancel', M.with); endTrade('거래를 취소했어요'); } }

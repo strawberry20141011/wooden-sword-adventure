@@ -12,6 +12,7 @@ import { init3d, resize3d, buildArea, render3d, V, FIRST_PERSON } from './draw3d
 import { initOverlay, resizeOverlay, drawOverlay, clearPopups } from './overlay.js';
 import { UI, GIFT_EVERY, buildHotbar, updateHud, openWin, closeWin, toggleWin, nearNpc, bindWindow } from './ui.js';
 import { save, load, hasSave, clearSave, syncSave } from './save.js';
+import { joinLobby, leaveLobby } from './market.js';
 import { ON, initOnline, signIn, signUp, signOut, flushCloud, deleteAccount } from './online.js';
 import { claimTradeBag } from './trade.js';
 import { useLunaItem } from './luna.js';
@@ -340,6 +341,7 @@ function frame(now) {
 // ---------- 시작 화면 ----------
 function showTitle() {
   running = false;
+  leaveLobby();
   save();
   $('hud').classList.add('hidden');
   $('lock-hint').classList.add('hidden');
@@ -421,6 +423,7 @@ function startGame(fromSave) {
   if (p.fixSpawn) { const sp = G.map.spawnPts.find(s => s.area === p.fixSpawn); if (sp) p.spawn = { area: sp.area, x: sp.x, y: sp.y + 1.6 }; delete p.fixSpawn; }
   if (data && p.x != null) warpTo(p.x, p.y); else warpTo(st.x, st.y);
   raidOnStart();
+  if (ON.user) joinLobby(); // 접속한 사람 목록에 들어감 (사람끼리 거래)
   if (data) setTimeout(claimTradeBag, 1200); // 예전 보관함 물건 → 가방
   if (p.area === 'village' && !data) p.aim = -Math.PI / 2;
   if (!data) setTimeout(() => notify('안내인 하루에게 가서 F를 눌러 보세요!', '#9fffb0'), 1500);

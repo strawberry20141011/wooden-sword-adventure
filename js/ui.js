@@ -13,7 +13,7 @@ import { addStat, equipFromBag, unequipAcc, setSlot, clearSlot, recalc, useConsu
 import { MANA_CORE, coreNeed } from './data.js';
 import { learn, useMany } from './skills.js';
 import { tradeHtml, tradeAct, setTradeSearch } from './trade.js';
-import { marketHtml, marketAct, setMarketSearch, setMarketRedraw } from './market.js';
+import { marketHtml, marketAct, setMarketRedraw, inTrade, cancelTrade, updateLobbyLv } from './market.js';
 import { ON } from './online.js';
 import { RUSH_ORDER, RUSH_LV, LAVA_LV, LAVA_TICKET, canEnterRush, enterRush, canEnterLava, enterLava, DESERT_LV, DESERT_KEY, canEnterDesert, enterDesert, GOBLIN_LV, GOBLIN_KEY, canEnterGoblin, enterGoblin } from './raid.js';
 import { statusList } from './combat.js';
@@ -168,6 +168,7 @@ export function nearNpc() {
 
 // ---------------- 창 열고 닫기 ----------------
 export function openWin(name) {
+  if (name === 'trade') updateLobbyLv();
   UI.open = name;
   if (G.hooks.unlock) G.hooks.unlock(); // 창을 누를 수 있게 마우스 풀기
   G.paused = true;
@@ -175,6 +176,7 @@ export function openWin(name) {
   refresh();
 }
 export function closeWin() {
+  if (UI.open === 'trade' && inTrade()) cancelTrade(); // 거래 창을 닫으면 거래 취소
   UI.open = null; G.paused = false;
   $('win').classList.add('hidden');
   hideTip();
@@ -853,13 +855,14 @@ export function bindWindow(onTitle) {
   const box = $('win-box');
   // 거래소 검색 칸: 칠 때마다 목록 다시 그리고 칸에 계속 쓰게
   const trSearch = (e) => {
-    if ((e.target.id !== 'tr-q' && e.target.id !== 'mk-q') || e.isComposing) return; // 한글 조합 중에는 기다림
+    if (e.target.id !== 'tr-q' || e.isComposing) return; // 한글 조합 중에는 기다림
     const id = e.target.id;
-    if (id === 'tr-q') setTradeSearch(e.target.value); else setMarketSearch(e.target.value);
+    setTradeSearch(e.target.value);
     refresh();
     const q = $(id); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   };
   setMarketRedraw(() => { if (UI.open === 'trade') refresh(); });
+  addEventListener('open-trade', () => { if (UI.open !== 'trade') openWin('trade'); });
   box.addEventListener('input', trSearch);
   box.addEventListener('compositionend', trSearch);
   box.addEventListener('click', (e) => {

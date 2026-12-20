@@ -222,12 +222,28 @@ body.nocursor, body.nocursor * { cursor: none !important; }
 #auth-me button { margin-left: 8px; padding: 4px 12px; font-size: 14px; }
 #auth-msg { min-height: 20px; color: #ffb0a0; font-size: 15px; }
 
-/* 사람끼리 거래 */
-.mkt-post { display: flex; flex-direction: column; gap: 14px; padding: 8px 2px; }
-.mkt-sel { max-width: 320px; padding: 5px; background: #1e1610; color: #fff; border: 1px solid #6a4a2a; border-radius: 6px; }
-.mkt-n { width: 110px; padding: 5px; background: #1e1610; color: #fff; border: 1px solid #6a4a2a; border-radius: 6px; }
-.mkt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.mkt-chip { background: #3a2a1a; border-radius: 6px; padding: 3px 4px 3px 8px; }
-#auth button.danger { background: #7a2020; border-color: #c04040; }
-#del-box { text-align: center; color: #ffcfc0; font-size: 15px; line-height: 1.8; background: rgba(60,10,10,.6); padding: 10px 14px; border-radius: 8px; }
-#del-box input { width: 230px; margin-top: 4px; }
+/* 사람끼리 거래 (원작처럼 1:1 거래 창) */
+.tw { display: flex; gap: 12px; position: relative; align-items: flex-start; }
+.tw-h { font-weight: bold; margin: 2px 0 6px; color: #fff; }
+.tw-inv { width: 250px; background: #111; border: 2px solid #444; border-radius: 6px; padding: 6px; }
+.tw-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; max-height: 330px; overflow-y: auto; }
+.tw-mid { flex: 1; background: #111; border: 2px solid #444; border-radius: 6px; padding: 8px; }
+.tw-box { display: flex; flex-wrap: wrap; gap: 5px; min-height: 84px; background: #000; border-radius: 4px; padding: 5px; transition: background .2s; }
+.tw-box.ok { background: #18f06a; }
+.tw-cell { width: 72px; height: 74px; background: #222; border: 2px solid #555; border-radius: 4px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; }
+.tw-cell:hover { border-color: #ffd24a; }
+.tw-cell .ic { font-size: 26px; line-height: 1; }
+.tw-cell small { font-size: 10px; color: #ddd; white-space: nowrap; max-width: 68px; overflow: hidden; text-overflow: ellipsis; }
+.tw-cell b { font-size: 11px; color: #ffe066; }
+.tw-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.tw-row b { flex: 1; color: #fff; }
+.tw-count { font-size: 20px; font-weight: bold; color: #fff; min-width: 24px; text-align: center; }
+.tw-yes, .tw-no { padding: 6px 20px; border: none; border-radius: 4px; font-weight: bold; color: #fff; cursor: pointer; }
+.tw-yes { background: #2aa84a; } .tw-yes.on { background: #18f06a; color: #04320f; box-shadow: 0 0 0 2px #fff; }
+.tw-no { background: #e0304a; }
+.tw-pick { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: #1a1a1a; border: 2px solid #777; border-radius: 6px; padding: 12px 18px; text-align: center; z-index: 5; min-width: 200px; }
+.tw-pick input { width: 140px; margin: 8px 0; padding: 5px; text-align: center; background: #000; color: #fff; border: 1px solid #777; }
+.tw-pick .ok { background: #2aa84a; } .tw-pick .no { background: #e0304a; }
+#trade-req { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 9000; background: rgba(20,14,8,.95); border: 2px solid #ffd24a; border-radius: 10px; padding: 10px 16px; color: #fff; font-size: 16px; pointer-events: auto; }
+#trade-req button { margin-left: 8px; padding: 4px 14px; }
+#trade-req.hidden { display: none; }
