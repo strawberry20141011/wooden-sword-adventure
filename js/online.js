@@ -86,3 +86,17 @@ export async function flushCloud() {
   const { error } = await ON.sb.from('saves').upsert({ user_id: ON.user.id, data, updated_at: new Date().toISOString() });
   if (error) console.warn('계정 저장을 못 했어요', error);
 }
+
+// 계정 삭제: 서버에서 계정·저장·올린 거래가 다 지워짐 (비밀번호를 한 번 더 확인)
+export async function deleteAccount(pw) {
+  if (!ON.user) return '로그인해 주세요';
+  const { error: e1 } = await ON.sb.auth.signInWithPassword({ email: ON.user.email, password: pw });
+  if (e1) return '비밀번호가 틀렸어요';
+  pending = null; clearTimeout(timer); timer = 0;
+  const { error } = await ON.sb.rpc('delete_me');
+  if (error) { console.warn(error); return '계정을 지우지 못했어요: ' + error.message; }
+  try { localStorage.removeItem('rpg-save-v1:' + ON.user.id); } catch { /* 무시 */ }
+  await ON.sb.auth.signOut().catch(() => {});
+  ON.user = null; ON.name = ''; ON.owner = false;
+  return null;
+}

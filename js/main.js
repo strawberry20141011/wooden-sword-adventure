@@ -12,7 +12,7 @@ import { init3d, resize3d, buildArea, render3d, V, FIRST_PERSON } from './draw3d
 import { initOverlay, resizeOverlay, drawOverlay, clearPopups } from './overlay.js';
 import { UI, GIFT_EVERY, buildHotbar, updateHud, openWin, closeWin, toggleWin, nearNpc, bindWindow } from './ui.js';
 import { save, load, hasSave, clearSave, syncSave } from './save.js';
-import { ON, initOnline, signIn, signUp, signOut, flushCloud } from './online.js';
+import { ON, initOnline, signIn, signUp, signOut, flushCloud, deleteAccount } from './online.js';
 import { claimTradeBag } from './trade.js';
 import { useLunaItem } from './luna.js';
 import { updateRaid, raidMpMul, raidOnDeath, raidOnStart } from './raid.js';
@@ -355,6 +355,7 @@ function updateTitle() {
   $('auth').classList.toggle('hidden', !ON.enabled);
   $('auth-form').classList.toggle('hidden', !need);
   $('auth-me').classList.toggle('hidden', !ON.user);
+  if (!ON.user) $('del-box').classList.add('hidden');
   $('au-name').textContent = ON.name + (ON.owner ? ' (게임 주인)' : '');
   $('play-btns').classList.toggle('hidden', need);
   $('btn-continue').classList.toggle('hidden', !hasSave());
@@ -382,6 +383,19 @@ $('btn-login').addEventListener('click', () => doAuth('in'));
 $('btn-signup').addEventListener('click', () => doAuth('up'));
 $('au-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAuth('in'); });
 $('btn-logout').addEventListener('click', async () => { await signOut(); $('auth-msg').textContent = ''; updateTitle(); });
+$('btn-delacc').addEventListener('click', () => { $('del-box').classList.remove('hidden'); $('del-pw').value = ''; $('del-pw').focus(); });
+$('btn-delno').addEventListener('click', () => $('del-box').classList.add('hidden'));
+$('btn-delok').addEventListener('click', async () => {
+  const msg = $('auth-msg');
+  $('btn-delok').disabled = true;
+  msg.style.color = '#cfe6ff'; msg.textContent = '지우는 중…';
+  const err = await deleteAccount($('del-pw').value);
+  $('btn-delok').disabled = false;
+  if (err) { msg.style.color = '#ffb0a0'; msg.textContent = err; return; }
+  $('del-box').classList.add('hidden');
+  msg.style.color = '#9fffb0'; msg.textContent = '계정을 지웠어요';
+  updateTitle();
+});
 addEventListener('pagehide', () => { save(); flushCloud(); });
 if (ON.enabled) {
   $('auth-msg').textContent = '서버에 연결하는 중…';

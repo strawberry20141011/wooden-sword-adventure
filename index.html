@@ -53,7 +53,8 @@
         <input id="au-pw" type="password" placeholder="비밀번호 (6글자 이상)" autocomplete="current-password">
         <div class="btns"><button id="btn-login">로그인</button><button id="btn-signup">회원가입</button></div>
       </div>
-      <div id="auth-me" class="hidden">👤 <b id="au-name"></b> <button id="btn-logout">로그아웃</button></div>
+      <div id="auth-me" class="hidden">👤 <b id="au-name"></b> <button id="btn-logout">로그아웃</button> <button id="btn-delacc" class="danger">계정 삭제</button></div>
+      <div id="del-box" class="hidden">계정을 지우면 저장·올린 거래가 모두 사라지고 되돌릴 수 없어요.<br><input id="del-pw" type="password" placeholder="비밀번호를 한 번 더 넣어 주세요" autocomplete="current-password"> <button id="btn-delok" class="danger">정말 지우기</button> <button id="btn-delno">그만두기</button></div>
       <div id="auth-msg"></div>
     </div>
     <div class="btns" id="play-btns">

@@ -112,5 +112,15 @@ grant select, insert, update, delete on public.saves to authenticated;
 drop policy if exists "own save delete" on public.saves;
 create policy "own save delete" on public.saves for delete using (auth.uid() = user_id);
 
+-- ---------- 계정 삭제 (내 계정만, 저장·거래·이름이 같이 지워짐) ----------
+create or replace function public.delete_me() returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'login'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+revoke all on function public.delete_me() from public, anon;
+grant execute on function public.delete_me() to authenticated;
+
 -- 게임 주인 정하기: 회원가입을 한 뒤, 아래 줄의 '내아이디'를 내 아이디로 바꿔서 한 번 더 Run
 -- update public.profiles set is_owner = true where username = '내아이디';
