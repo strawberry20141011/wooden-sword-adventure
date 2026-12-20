@@ -2,14 +2,17 @@
 import { G } from './state.js';
 import { initRuntime, recalc } from './player.js';
 import { OLD_WEAPON_MAP, qualityMul, SKILLS } from './data.js';
+import { ON, cloudLoad, cloudSave } from './online.js';
 
-const KEY = 'rpg-save-v1';
+const BASE_KEY = 'rpg-save-v1';
+// 로그인하면 계정마다 따로 저장 (이 컴퓨터 + 서버)
+const keyOf = () => ON.user ? BASE_KEY + ':' + ON.user.id : BASE_KEY;
 const VERSION = 5; // 5: 사냥터가 하나로 이어진 큰 세계, 2: 위키 검 20개·재료·기술 42개, 3: 보호구·강화석·물약·귀환서 삭제, 사냥터 나눔, 4: 장신구·스폰 자리, 사냥터 연결 새로
 const KEEP = ['lv', 'exp', 'points', 'stats', 'equip', 'bag', 'items', 'mats', 'kills', 'skills', 'slots',
   'skillUse', 'books', 'tradeBag', 'tradeChange', 'tokens', 'world2Open', 'core', 'coreMp', 'giftT', 'sk', 'starter', 'craft', 'gold', 'area', 'x', 'y', 'hp', 'mp', 'acc', 'spawn', 'relics', 'relicOn', 'tpMark', 'mpStore'];
 
 export function hasSave() {
-  try { return !!localStorage.getItem(KEY); } catch { return false; }
+  try { return !!localStorage.getItem(keyOf()); } catch { return false; }
 }
 
 export function save() {
@@ -17,12 +20,13 @@ export function save() {
   if (!p || p.dead) return;
   const data = { v: VERSION, player: {}, flags: G.flags, bossTimers: G.bossTimers, at: Date.now() };
   for (const k of KEEP) data.player[k] = p[k];
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* 저장 공간 문제는 무시 */ }
+  try { localStorage.setItem(keyOf(), JSON.stringify(data)); } catch { /* 저장 공간 문제는 무시 */ }
+  cloudSave(data);
 }
 
 export function load() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(keyOf());
     if (!raw) return null;
     const data = JSON.parse(raw);
     const p = {};
@@ -91,5 +95,25 @@ export function load() {
 }
 
 export function clearSave() {
-  try { localStorage.removeItem(KEY); } catch { /* 무시 */ }
+  try { localStorage.removeItem(keyOf()); } catch { /* 무시 */ }
+  if (ON.user) ON.sb.from('saves').delete().eq('user_id', ON.user.id).then(() => {});
+}
+
+// 로그인한 뒤: 서버 저장과 이 컴퓨터 저장 중 더 최근 것을 씀
+// 게임 주인은 처음 로그인할 때 로그인 없이 하던 저장을 계정으로 옮겨 줌
+export async function syncSave() {
+  if (!ON.user) return;
+  const k = keyOf();
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(k) || 'null'); } catch { local = null; }
+  const cloud = await cloudLoad();
+  if (!cloud && !local && ON.owner) {
+    try {
+      const old = localStorage.getItem(BASE_KEY);
+      if (old) { localStorage.setItem(k, old); cloudSave(JSON.parse(old)); }
+    } catch { /* 무시 */ }
+    return;
+  }
+  if (cloud && (!local || (cloud.at || 0) > (local.at || 0))) localStorage.setItem(k, JSON.stringify(cloud));
+  else if (local && (!cloud || (local.at || 0) > (cloud.at || 0))) cloudSave(local);
 }

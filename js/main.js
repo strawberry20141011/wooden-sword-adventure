@@ -11,7 +11,8 @@ import { updateFx, notify, askConfirm } from './fx.js';
 import { init3d, resize3d, buildArea, render3d, V, FIRST_PERSON } from './draw3d.js';
 import { initOverlay, resizeOverlay, drawOverlay, clearPopups } from './overlay.js';
 import { UI, GIFT_EVERY, buildHotbar, updateHud, openWin, closeWin, toggleWin, nearNpc, bindWindow } from './ui.js';
-import { save, load, hasSave, clearSave } from './save.js';
+import { save, load, hasSave, clearSave, syncSave } from './save.js';
+import { ON, initOnline, signIn, signUp, signOut, flushCloud } from './online.js';
 import { claimTradeBag } from './trade.js';
 import { useLunaItem } from './luna.js';
 import { updateRaid, raidMpMul, raidOnDeath, raidOnStart } from './raid.js';
@@ -85,7 +86,7 @@ G.hooks.onDeath = () => { if (raidOnDeath()) { save(); return; } revive(); save(
 const keys = new Set();
 addEventListener('keydown', (e) => {
   if (!running) return;
-  if (e.target.tagName === 'INPUT' && e.key !== 'Escape') return; // 글자 칠 때는 게임 키로 안 씀
+  if ((e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.key !== 'Escape') return; // 글자 칠 때는 게임 키로 안 씀
   const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   if (e.repeat && !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) return;
@@ -345,7 +346,47 @@ function showTitle() {
   $('shift-ind').classList.add('hidden');
   $('steer-ring').classList.add('hidden');
   $('title').classList.remove('hidden');
+  updateTitle();
+}
+
+// 시작 화면: 온라인이면 로그인해야 게임 버튼이 보임
+function updateTitle() {
+  const need = ON.enabled && !ON.user;
+  $('auth').classList.toggle('hidden', !ON.enabled);
+  $('auth-form').classList.toggle('hidden', !need);
+  $('auth-me').classList.toggle('hidden', !ON.user);
+  $('au-name').textContent = ON.name + (ON.owner ? ' (게임 주인)' : '');
+  $('play-btns').classList.toggle('hidden', need);
   $('btn-continue').classList.toggle('hidden', !hasSave());
+}
+async function doAuth(kind) {
+  const id = $('au-id').value.trim(), pw = $('au-pw').value;
+  const msg = $('auth-msg');
+  msg.style.color = '#cfe6ff'; msg.textContent = kind === 'up' ? '가입하는 중…' : '로그인하는 중…';
+  $('btn-login').disabled = $('btn-signup').disabled = true;
+  try {
+    const err = kind === 'up' ? await signUp(id, pw) : await signIn(id, pw);
+    if (err) { msg.style.color = '#ffb0a0'; msg.textContent = err; return; }
+    await syncSave();
+    $('au-pw').value = '';
+    msg.style.color = '#9fffb0'; msg.textContent = kind === 'up' ? '가입했어요! 새 게임을 눌러 시작하세요' : '어서 오세요!';
+    updateTitle();
+  } catch (e) {
+    msg.style.color = '#ffb0a0'; msg.textContent = '서버에 연결하지 못했어요';
+    console.warn(e);
+  } finally {
+    $('btn-login').disabled = $('btn-signup').disabled = false;
+  }
+}
+$('btn-login').addEventListener('click', () => doAuth('in'));
+$('btn-signup').addEventListener('click', () => doAuth('up'));
+$('au-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') doAuth('in'); });
+$('btn-logout').addEventListener('click', async () => { await signOut(); $('auth-msg').textContent = ''; updateTitle(); });
+addEventListener('pagehide', () => { save(); flushCloud(); });
+if (ON.enabled) {
+  $('auth-msg').textContent = '서버에 연결하는 중…';
+  initOnline().then(syncSave).then(() => { $('auth-msg').textContent = ''; updateTitle(); })
+    .catch((e) => { console.warn(e); $('auth-msg').textContent = '서버에 연결하지 못했어요'; });
 }
 
 function startGame(fromSave) {

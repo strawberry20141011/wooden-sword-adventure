@@ -13,6 +13,8 @@ import { addStat, equipFromBag, unequipAcc, setSlot, clearSlot, recalc, useConsu
 import { MANA_CORE, coreNeed } from './data.js';
 import { learn, useMany } from './skills.js';
 import { tradeHtml, tradeAct, setTradeSearch } from './trade.js';
+import { marketHtml, marketAct, setMarketSearch, setMarketRedraw } from './market.js';
+import { ON } from './online.js';
 import { RUSH_ORDER, RUSH_LV, LAVA_LV, LAVA_TICKET, canEnterRush, enterRush, canEnterLava, enterLava, DESERT_LV, DESERT_KEY, canEnterDesert, enterDesert, GOBLIN_LV, GOBLIN_KEY, canEnterGoblin, enterGoblin } from './raid.js';
 import { statusList } from './combat.js';
 import { recLevel, AREAS } from './maps.js';
@@ -196,7 +198,7 @@ export function refresh() {
   else if (UI.open === 'skdex') { UI.open = 'skills'; UI.skTab = 'dex'; box.innerHTML = skillWinHtml(); }
   else if (UI.open === 'skills') box.innerHTML = skillWinHtml();
   else if (UI.open === 'starter') box.innerHTML = starterHtml();
-  else if (UI.open === 'trade') box.innerHTML = tradeHtml(head);
+  else if (UI.open === 'trade') box.innerHTML = tradeWin();
   else if (UI.open === 'bossRush') box.innerHTML = rushHtml();
   else if (UI.open === 'raidLava') box.innerHTML = lavaRaidHtml();
   else if (UI.open === 'raidDesert') box.innerHTML = desertRaidHtml();
@@ -205,6 +207,16 @@ export function refresh() {
   else if (UI.open === 'world1') box.innerHTML = world1Html();
   else if (UI.open === 'craft2') box.innerHTML = craft2Html();
   else if (UI.open === 'relic') box.innerHTML = relicHtml();
+}
+
+// 거래 창: 온라인이면 다른 사람은 사람끼리 거래만, 게임 주인은 거래소도
+function tradeWin() {
+  if (!ON.enabled) return tradeHtml(head);
+  if (!ON.owner) return head('🤝 사람끼리 거래 (J)') + marketHtml();
+  const tab = UI.trTab || 'people';
+  const b = (k, t) => `<button class="sm${tab === k ? ' on' : ''}" data-act="trTab" data-t="${k}">${t}</button>`;
+  const tabs = `<div class="tabs">${b('people', '🤝 사람끼리 거래')}${b('shop', '💱 거래소 (게임 주인만)')}</div>`;
+  return tab === 'shop' ? tradeHtml((t) => head(t) + tabs) : head('🤝 사람끼리 거래 (J)') + tabs + marketHtml();
 }
 
 function head(title) {
@@ -841,10 +853,13 @@ export function bindWindow(onTitle) {
   const box = $('win-box');
   // 거래소 검색 칸: 칠 때마다 목록 다시 그리고 칸에 계속 쓰게
   const trSearch = (e) => {
-    if (e.target.id !== 'tr-q' || e.isComposing) return; // 한글 조합 중에는 기다림
-    setTradeSearch(e.target.value); refresh();
-    const q = $('tr-q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+    if ((e.target.id !== 'tr-q' && e.target.id !== 'mk-q') || e.isComposing) return; // 한글 조합 중에는 기다림
+    const id = e.target.id;
+    if (id === 'tr-q') setTradeSearch(e.target.value); else setMarketSearch(e.target.value);
+    refresh();
+    const q = $(id); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   };
+  setMarketRedraw(() => { if (UI.open === 'trade') refresh(); });
   box.addEventListener('input', trSearch);
   box.addEventListener('compositionend', trSearch);
   box.addEventListener('click', (e) => {
@@ -854,6 +869,8 @@ export function bindWindow(onTitle) {
     const act = t.dataset.act;
     if (act === 'close') { closeWin(); return; }
     if (act === 'title') { closeWin(); onTitle(); return; }
+    if (act === 'trTab') { UI.trTab = t.dataset.t; refresh(); return; }
+    if (act && marketAct(act, t)) { refresh(); return; }
     if (act && tradeAct(act, t)) { refresh(); return; }
     if (t.dataset.bag != null) equipFromBag(+t.dataset.bag);
     else if (t.dataset.eq) { /* 검은 뺄 수 없어요 */ }

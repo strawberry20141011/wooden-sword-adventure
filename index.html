@@ -47,7 +47,16 @@
   <div id="title" class="screen">
     <h1>⚔️ 나무검 모험기</h1>
     <p>나무 검 한 자루로 시작해서 몬스터를 잡고<br>재료를 모아 검을 만들고 강화하며 강해지세요!</p>
-    <div class="btns">
+    <div id="auth" class="hidden">
+      <div id="auth-form">
+        <input id="au-id" placeholder="아이디 (한글·영어·숫자 2~8글자)" maxlength="8" autocomplete="username">
+        <input id="au-pw" type="password" placeholder="비밀번호 (6글자 이상)" autocomplete="current-password">
+        <div class="btns"><button id="btn-login">로그인</button><button id="btn-signup">회원가입</button></div>
+      </div>
+      <div id="auth-me" class="hidden">👤 <b id="au-name"></b> <button id="btn-logout">로그아웃</button></div>
+      <div id="auth-msg"></div>
+    </div>
+    <div class="btns" id="play-btns">
       <button id="btn-continue" class="hidden">이어하기</button>
       <button id="btn-new">새 게임</button>
     </div>
