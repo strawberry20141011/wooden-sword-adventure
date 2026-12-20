@@ -105,5 +105,12 @@ end $$;
 revoke all on function public.post_offer(jsonb, jsonb), public.accept_offer(bigint), public.cancel_offer(bigint), public.claim_offer(bigint) from public, anon;
 grant execute on function public.post_offer(jsonb, jsonb), public.accept_offer(bigint), public.cancel_offer(bigint), public.claim_offer(bigint) to authenticated;
 
+-- ---------- 게임이 표를 쓸 수 있게 허락 (새 프로젝트는 기본으로 막혀 있음) ----------
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.offers to anon, authenticated;
+grant select, insert, update, delete on public.saves to authenticated;
+drop policy if exists "own save delete" on public.saves;
+create policy "own save delete" on public.saves for delete using (auth.uid() = user_id);
+
 -- 게임 주인 정하기: 회원가입을 한 뒤, 아래 줄의 '내아이디'를 내 아이디로 바꿔서 한 번 더 Run
 -- update public.profiles set is_owner = true where username = '내아이디';
