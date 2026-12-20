@@ -149,6 +149,8 @@ export const AREAS = {
   // 정적의 낙원 (위키: 해방의 부적을 소모하여 들어감, 80 - 120 레벨): 최초의 파라다이스 수장
   silentParadise: { name: '정적의 낙원', theme: 'dojo', world: 2, w: 56, h: 46, base: 3, key: '해방의 부적', up: 'cheongak',
     boss: { m: 'firstChief', lv: [120, 120] } },
+  // 벚꽃의 낙인 (위키: 성배가 있어야 들어감, 80 - 120 레벨 / 영상: 파라다이스 무사들이 있는 곳 구석 → 사냥터는 없음, 옛 수장의 기억)
+  sakuraMark: { name: '벚꽃의 낙인', theme: 'hongwol', world: 2, w: 56, h: 46, base: 2 },
   // ---- 절벽 광산 (파라다이스 왼쪽): 광석만 있음, 곡괭이로 캠 ----
   cliffMine: {
     name: '절벽 광산', theme: 'mine', world: 2, spawnPt: true, w: 84, h: 46, base: 2,
@@ -910,6 +912,11 @@ const SETUP = {
     door(m, 'R', ry, 'darkland');
     door(m, 'T', cx, 'cheongak');
     door(m, 'L', 38, 'cliffMine');
+    // 무사들이 있는 곳 아래 구석: 어두운 벽 → 사무라이들의 성배가 있으면 지나감 (벚꽃의 낙인)
+    //   (영상: 「여기 들어오면 공간이 있죠. 여기서 F를 눌러」) → 구석 공간에서 F로 들어감
+    { const gt = []; for (let x = 94; x <= 97; x++) { m.set(x, H - 7, T.GATE); gt.push([x, H - 7]); } m.gates.push({ tiles: gt, need: '사무라이들의 성배', black: true, color: '#1a1030' });
+      fillRect(m, 93, H - 6, 98, H - 2, T.FLOOR); for (let y = H - 7; y <= H - 2; y++) { m.set(92, y, T.WALL); m.set(99, y, T.WALL); } fillRect(m, 93, H - 7, 93, H - 7, T.WALL); fillRect(m, 98, H - 7, 98, H - 7, T.WALL);
+      m.npcs.push({ id: 'smEnter', name: '벚꽃의 낙인', x: 96, y: H - 3.5, noBody: true, verb: '들어가기' }); m.sakuraBack = { x: 96, y: H - 4 }; }
     fillRect(m, 1, 36, cx, 39, null, P.STONE);
     m.labels.push({ x: 6, y: 34, text: '← 절벽 광산' });
     addSpawnPt(m, W - 8.5, ry - 6.5, 'disc');
@@ -931,7 +938,7 @@ const SETUP = {
     const trees = [];
     for (let k = 0; k < 30; k++) trees.push([4 + rng() * (W - 8), 3 + rng() * (H - 6), { s: 0.75 + rng() * 0.5, kind: 'sakura', rot: rng() * 6 }]);
     placeAll(m, 'bigTree', trees, 3, 3);
-    return { start: { x: W - 3, y: ry }, rough: 5, keep: (x, y) => x < 11 || (x > W - 14 && Math.abs(y - ry) < 9) || (y > 33 && x < cx + 2) };
+    return { start: { x: W - 3, y: ry }, rough: 5, keep: (x, y) => x < 11 || (x > W - 14 && Math.abs(y - ry) < 9) || (y > 33 && x < cx + 2) || (y > H - 10 && x > 88) };
   },
   // 눈보라 계곡터: 양쪽이 높은 눈 절벽인 골짜기. 눈길 세 갈래 (아래 대악지, 왼쪽 무너진 폐허, 오른쪽 감시요새)
   blizzard(m, rng) {
@@ -1254,6 +1261,23 @@ const SETUP = {
     m.npcs.push({ id: 'hwGrail', name: '사무라이들의 성배', x: W - 11, y: wy + 7.6, noBody: true, verb: '가져가기' });
     return { start: { x: cx, y: 2 }, rough: 0 };
   },
+  // 벚꽃의 낙인: 위 길목(파라다이스) → 어두운 보랏빛 폐허. 금 간 돌 원판 위에 옛 수장의 기억(빛 구슬), 옆에 검은 비석
+  sakuraMark(m, rng) {
+    const W = m.w, H = m.h, cx = 28;
+    fillRect(m, 1, 1, W - 2, H - 2, T.WALL);
+    fillRect(m, cx - 2, 2, cx + 1, 8, T.FLOOR, P.STONE);
+    fillRect(m, 3, 9, W - 4, H - 3, T.FLOOR);
+    m.npcs.push({ id: 'smExit', name: '파라다이스', x: cx, y: 2.6, noBody: true, verb: '나가기' });
+    const oy = 28;
+    fillCircle(m, cx, oy, 7, null, P.STONE);
+    prop(m, 'memoryOrb', cx, oy, 2, 2);
+    m.npcs.push({ id: 'smMemory', name: '옛 수장의 기억', x: cx, y: oy + 1.6, noBody: true, verb: '자세히 보기' });
+    prop(m, 'tombstone', cx - 9, oy - 7, 2, 1);
+    placeAll(m, 'ruinPillar', [[6, 12, { tall: 8 }], [W - 7, 12, { broken: true }], [6, H - 6, { broken: true }], [W - 7, H - 6, { tall: 7 }],
+      [cx - 13, oy, { tall: 6 }], [cx + 13, oy, { broken: true }], [cx + 9, 12, { tall: 9 }]], 2, 2);
+    placeAll(m, 'bigTree', [[cx + 15, H - 9, { s: 0.9, kind: 'sakura' }], [cx - 16, 15, { s: 0.8, kind: 'sakura', rot: 2 }]], 3, 3);
+    return { start: { x: cx, y: 4 }, rough: 0 };
+  },
   // 정적의 낙원: 아래 길(청악관 봉인된 문)에서 들어가는 넓은 마당. 최초의 파라다이스 수장
   silentParadise(m, rng) {
     const W = m.w, H = m.h, cx = W >> 1;
@@ -1465,7 +1489,7 @@ function buildWorld() {
   pos.castle = place(pos, L, 'winter', 'castle', 5);
   pos.maple = place(pos, L, 'desert', 'maple', 5);
   pos.dojo = place(pos, L, 'maple', 'dojo', 10);
-  pos.hongwol = place(pos, L, 'dojo', 'hongwol', 14);
+  pos.hongwol = place(pos, L, 'dojo', 'hongwol', 26); // 메이플 월드와 겹치지 않게 긴 숨은 길
   pos.field = place(pos, L, 'desert', 'field', 5);
   pos.village = place(pos, L, 'field', 'village', 5);
   // 땅 밑: 고블린 마을 구멍에서 왼쪽으로 굴 → 지하 동굴, 그 아래로 굴 → 용암 호수 → 나락화
@@ -1506,6 +1530,7 @@ function buildWorld() {
     w2.atlGate1 = place(w2, L, 'atlDeep', 'atlGate1', 20);
     w2.atlGate2 = place(w2, L, 'atlGate1', 'atlGate2', 20);
     w2.atlGate3 = place(w2, L, 'atlGate2', 'atlGate3', 20);
+    w2.sakuraMark = { x: w2.atlGate3.x + 120, y: w2.atlGate3.y }; // 길로 잇지 않음: 파라다이스 구석에서 F로 들어감
     w2.forgottenCave = place(w2, L, 'mushroom', 'forgottenCave', 36);
     w2.oblivion = place(w2, L, 'forgottenCave', 'oblivion', 28);
     w2.silence = place(w2, L, 'oblivion', 'silence', 8);
@@ -1693,6 +1718,8 @@ function buildWorld() {
     ['forgottenCave', 'mushroom'], ['oblivion', 'forgottenCave'], ['silence', 'oblivion'], ['throne', 'silence'], ['abandonedMine', 'oblivion'], ['palace', 'cheongak'], ['silentParadise', 'cheongak']]) m.starts[id] = inside(id, L[id].doors[from]);
   // 2세계 도착 자리: 루나아크 회관 차원문 앞
   m.starts.lunaHall = { x: pos.lunaHall.x + L.lunaHall.start.x + 0.5, y: pos.lunaHall.y + L.lunaHall.start.y + 0.5 };
+  m.starts.sakuraMark = { x: pos.sakuraMark.x + L.sakuraMark.start.x + 0.5, y: pos.sakuraMark.y + L.sakuraMark.start.y + 0.5 };
+  m.starts.sakuraBack = { x: pos.paradise.x + L.paradise.sakuraBack.x, y: pos.paradise.y + L.paradise.sakuraBack.y };
   // 1세계로 돌아오는 자리: 피라미드 차원문 앞
   { const n = m.npcs.find(k => k.id === 'world2'); if (n) m.starts.portal1 = { x: n.x, y: n.y + 1.5 }; }
 

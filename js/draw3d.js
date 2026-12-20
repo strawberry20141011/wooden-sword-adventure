@@ -233,7 +233,7 @@ export function buildArea(m) {
   for (const g of m.gates) {
     if (g.bars === false) continue; // 안개·봉인 바위는 장식이 대신 막음
     if (g.black) { // 수장의 궁전 검은 벽: 늘 서 있음 (돌진할 때만 지나감)
-      const mat = lam('#0a0a10');
+      const mat = lam(g.color || '#0a0a10');
       for (const [x, y] of g.tiles) { const b = new THREE.Mesh(BOX, mat); b.scale.set(1, 2.6, 0.5); b.position.set(x + 0.5, m.floorAt(x, y) + 1.3, y + 0.5); world.add(b); }
       continue;
     }

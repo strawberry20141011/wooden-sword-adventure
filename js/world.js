@@ -12,7 +12,7 @@ export function inRect(r, x, y, pad = 0) {
 }
 
 export function gateOpen(x, y) {
-  for (const g of G.map.gates) for (const [gx, gy] of g.tiles) if (gx === x && gy === y) return g.dash ? !!(G.player && G.player.dash && G.player.dash.skill) : !!G.flags[g.flag]; // 검은 벽: 돌진 기술(일섬 등)을 쓰는 중에만 지나감 (Q 대쉬는 안 됨)
+  for (const g of G.map.gates) for (const [gx, gy] of g.tiles) if (gx === x && gy === y) return g.need ? !!(G.player && G.player.mats[g.need] > 0) : g.dash ? !!(G.player && G.player.dash && G.player.dash.skill) : !!G.flags[g.flag]; // 검은 벽: 돌진 기술(일섬 등)을 쓰는 중에만 지나감 (Q 대쉬는 안 됨)
   return true;
 }
 

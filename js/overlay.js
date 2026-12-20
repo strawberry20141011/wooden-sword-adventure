@@ -109,11 +109,12 @@ export function drawOverlay(dt) {
   }
   // 잠긴 관문
   for (const g of m.gates) {
-    if (G.flags[g.flag]) continue;
+    if (g.flag && G.flags[g.flag]) continue;
+    if (g.need && p.mats[g.need] > 0) continue;
     const [gx, gy] = g.tiles[0];
     if (Math.abs(gx + 0.5 - p.x) > 12 || Math.abs(gy - p.y) > 16) continue; // 가까운 관문만
     const s = toScreen(gx + 0.5, 2.4, gy + 2);
-    if (s) text(g.dash ? '⚡ 돌진 기술(일섬 등)로 뚫고 지나가기' : g.flag.startsWith('key_') ? '🔒 아이템을 써야 열림' : '🔒 보스를 쓰러뜨리면 열림', s.x, s.y, '#cfe6ff', 12);
+    if (s) text(g.need ? `🔒 ${g.need}가 있어야 지나감` : g.dash ? '⚡ 돌진 기술(일섬 등)로 뚫고 지나가기' : (g.flag || '').startsWith('key_') ? '🔒 아이템을 써야 열림' : '🔒 보스를 쓰러뜨리면 열림', s.x, s.y, '#cfe6ff', 12);
   }
   // 집 간판
   for (const h of m.houses) {

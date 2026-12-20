@@ -118,7 +118,7 @@ addEventListener('keydown', (e) => {
   else if (k === '3') useLunaItem(G.player.items.tpBookPlus ? 'tpBookPlus' : 'tpBook');
   else if (k === '4') useLunaItem('tp');
   else if (k === 'f') {
-    const n = nearNpc(); if (n) { if (n.id === 'paradiseNpc' && G.hooks.paradiseTalk && G.hooks.paradiseTalk()) return; if (n.id === 'palaceAltar') { G.hooks.palaceAltar(); return; } if (n.id === 'hwGrail') { G.hooks.hwGrail(); return; } if (n.talk) { notify(`💬 ${n.name}: 「${n.talk}」`, '#ffd8e8'); return; } if (n.useItem || n.sellSkill) { npcUse(n); return; } UI.npcName = n.name; openWin(n.id); return; }
+    const n = nearNpc(); if (n) { if (n.id === 'paradiseNpc' && G.hooks.paradiseTalk && G.hooks.paradiseTalk()) return; if (n.id === 'palaceAltar') { G.hooks.palaceAltar(); return; } if (n.id === 'hwGrail') { G.hooks.hwGrail(); return; } if (n.id === 'smMemory') { G.hooks.oldMemory(); return; } if (n.id === 'smEnter' || n.id === 'smExit') { G.hooks.sakuraGo(n.id === 'smEnter'); return; } if (n.talk) { notify(`💬 ${n.name}: 「${n.talk}」`, '#ffd8e8'); return; } if (n.useItem || n.sellSkill) { npcUse(n); return; } UI.npcName = n.name; openWin(n.id); return; }
     // 스폰 설정 자리
     const p = G.player, sp = G.map.spawnPts.find(s => Math.hypot(s.x - p.x, s.y - p.y) < 2.6);
     if (sp) {
@@ -180,16 +180,26 @@ document.addEventListener('pointerlockchange', () => {
   // Esc를 누르면 브라우저가 마우스를 풀어 줌 → 일시정지 창 열기
   if (running && !UI.open && !G.player.dead) { openWin('pause'); G.pauseAt = performance.now(); }
 });
+// 한 번에 이만큼(px)보다 크게 움직인 값은 버림: 창 밖에 나갔다 들어오거나 마우스를 붙잡는 순간
+// 브라우저가 엉뚱하게 큰 값을 줘서 화면이 휙 돌아가던 버그
+const MAX_MOVE = 150;
 document.addEventListener('mousemove', (e) => {
   if (G.paused) return;
+  const wasIn = steer.in;
   steer.x = e.clientX; steer.y = e.clientY; steer.in = true;
-  const turn = locked() || (playing() && (rotating || steering()));
+  steer.over = e.target === canvas;                       // 메뉴·단축칸 위가 아니라 게임 화면 위
+  if (rotating && !(e.buttons & 2)) rotating = false;      // 창 밖에서 오른쪽 버튼을 뗀 경우
+  const lk = locked();
+  const turn = lk || (playing() && (rotating || (steering() && steer.over)));
   if (!turn) return;
+  if (!lk && !wasIn) return;                               // 창 밖에서 막 들어온 첫 움직임은 버림
+  const mx = e.movementX, my = e.movementY;
+  if (Math.abs(mx) > MAX_MOVE || Math.abs(my) > MAX_MOVE) return;
   const k = SENS[G.sens] || SENS.normal;
   const p = G.player;
-  if (!p.dead) p.aim += e.movementX * k;
-  if (FIRST_PERSON) G.look.pitch = Math.max(-0.7, Math.min(0.45, G.look.pitch - e.movementY * k));
-  else G.look.elev = Math.max(0.08, Math.min(1.35, G.look.elev + e.movementY * k)); // 마우스 아래 = 위에서 내려다보기
+  if (!p.dead) p.aim += mx * k;
+  if (FIRST_PERSON) G.look.pitch = Math.max(-0.7, Math.min(0.45, G.look.pitch - my * k));
+  else G.look.elev = Math.max(0.08, Math.min(1.35, G.look.elev + my * k)); // 마우스 아래 = 위에서 내려다보기
 });
 canvas.addEventListener('mousedown', (e) => {
   if (e.button === 2) { if (!locked()) rotating = true; return; }
@@ -203,12 +213,13 @@ addEventListener('mouseup', (e) => { if (e.button === 0) G.mouse.down = false; i
 $('lock-hint').addEventListener('click', lock);
 // 마우스를 붙잡을 수 없는 창 + 쉬프트락: 마우스가 움직인 만큼 돌고,
 // 포인터가 창 왼쪽·오른쪽 끝에 닿아 있을 때만 그쪽으로 천천히 계속 돌기
-const steer = { x: 0, y: 0, in: false };
+const steer = { x: 0, y: 0, in: false, over: false };
 const STEER_EDGE = 40; // 창 끝 띠 너비(px)
 const steering = () => noLock && G.shiftLock && playing() && !rotating;
 document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) steer.in = false; }); // 창 밖으로 나감
+addEventListener('blur', () => { steer.in = false; rotating = false; }); // 다른 창으로 감
 function steerTurn(dt) {
-  if (!steering() || !steer.in || G.player.dead) return;
+  if (!steering() || !steer.in || !steer.over || G.player.dead) return; // 메뉴·단축칸 위에서는 안 돎
   const k = (SENS[G.sens] || SENS.normal) / SENS.normal;
   const ax = steer.x < STEER_EDGE ? -1 : steer.x > innerWidth - STEER_EDGE ? 1 : 0;
   G.player.aim += ax * 2.2 * k * dt;

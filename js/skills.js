@@ -729,8 +729,8 @@ function afterUse(id, p, cost) {
   if (id === '일점 집중') { p.sk.pointMp = (p.sk.pointMp || 0) + cost; if (p.maxMp >= 10000 && p.sk.pointMp >= 10000) learn('일점 폭발', '일점 집중으로 마나 1만'); }
   if (id === '회전참수' && G.monsters.some(m => !m.dead && m.key === 'hallucination' && Math.hypot(m.x - p.x, m.y - p.y) < 6)) tryLearn('흡풍월참', 10, '더 할루시네이션 옆에서 회전참수');
   if (id === '흡풍월참' && (p.mats['회월핵'] || 0) > 0) { p.mats['회월핵']--; learn('회천월극', '흡풍월참을 끼고 회월핵 사용'); }
-  if (id === '낙화참' && use >= 5000 && (p.kills.samurai || 0) >= 999 && (p.kills.paradiseChief || 0) >= 999 && p.mats['사무라이들의 성배'] > 0 && p.mats['선혈 사무라이의 일기'] > 0 && p.mats['수장의 일기'] > 0)
-    learn('낙화참 · 만개', '일기 두 종류 + 사무라이들의 성배 + 낙화참 5000번 + 선혈의 사무라이·파라다이스 수장 999번');
+  if (id === '낙화참' && use >= 5000 && (p.kills.samurai || 0) >= 999 && (p.kills.paradiseChief || 0) >= 999 && p.mats['사무라이들의 성배'] > 0 && p.mats['선혈 사무라이의 일기'] > 0 && p.mats['수장의 일기'] > 0 && p.sk.oldMemory)
+    learn('낙화참 · 만개', '일기 두 종류 + 사무라이들의 성배 + 낙화참 5000번 + 선혈의 사무라이·파라다이스 수장 999번 + 옛 수장의 기억');
   if (id === '아이스 픽' && p.mp + cost >= 150000) learn('아이스 붐', '마나 150K 이상에서 아이스 픽');
   if (id === '아이스 붐' && p.mp + cost >= 1500000) learn('빙추', '마나 1.5M 이상에서 아이스 붐');
   if (id === '검기' && use >= 1000 && p.stats.atk > 0 && !p.stats.def && !p.stats.mp && !p.stats.hp) learn('혈참', '검기 1000번 + 스탯을 모두 공격에');

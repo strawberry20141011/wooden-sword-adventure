@@ -4,6 +4,7 @@
 import { G } from './state.js';
 import { effect, addText, notify } from './fx.js';
 import { save } from './save.js';
+import { warpTo } from './world.js';
 
 const WARN = 0.8; // 빨간 띠가 보이고 나서 베기까지
 
@@ -47,6 +48,41 @@ G.hooks.hwGrail = () => {
   p.mats['사무라이들의 성배'] = 1;
   notify('🏆 사무라이들의 성배를 얻었어요!', '#9fffb0');
   save();
+};
+
+// 벚꽃의 낙인: 옛 수장의 기억 (영상: 「자세히 보기」 → 검은 화면에 기억 글 → 벚꽃 문양. 다시 볼 수 있음)
+//   글은 원작을 그대로 옮기지 않고 줄여서 씀
+const MEMORY = ['…옛 수장의 기억', '무사관과 파라다이스는 본래 서로를 채워 주던 사이였다.', '갈라진 뒤 잊혀진 기술의 본모습 — 벚화섬과 연벚참.', '낙화참…'];
+G.hooks.oldMemory = () => {
+  const p = G.player;
+  if (document.getElementById('memory-scene')) return;
+  const d = document.createElement('div');
+  d.id = 'memory-scene';
+  d.style.cssText = 'position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;color:#f4e8ff;font-size:18px;letter-spacing:3px;opacity:0;transition:opacity .8s';
+  d.innerHTML = '<div id="mem-flower" style="font-size:120px;opacity:0;transition:opacity 1s,transform 3s;filter:drop-shadow(0 0 18px #ff7ad8)">🌸</div><div id="mem-line" style="min-height:1.5em;transition:opacity .6s"></div>';
+  document.body.appendChild(d);
+  requestAnimationFrame(() => { d.style.opacity = '1'; });
+  const line = d.querySelector('#mem-line'), fl = d.querySelector('#mem-flower');
+  MEMORY.forEach((t, i) => setTimeout(() => {
+    line.style.opacity = '0';
+    setTimeout(() => { line.textContent = t; line.style.opacity = '1'; }, 300);
+    if (i === MEMORY.length - 1) { fl.style.opacity = '1'; fl.style.transform = 'scale(1.4)'; }
+  }, 600 + i * 2400));
+  setTimeout(() => {
+    d.style.opacity = '0';
+    setTimeout(() => d.remove(), 900);
+    p.sk.oldMemory = true;
+    notify('🌸 옛 수장의 기억을 봤어요 (낙화참 · 만개 조건)', '#ffb6e8');
+    save();
+  }, 600 + MEMORY.length * 2400 + 800);
+};
+
+// 벚꽃의 낙인 드나들기 (위키: 성배가 있어야 들어갈 수 있음. 성배는 없어지지 않음)
+G.hooks.sakuraGo = (enter) => {
+  const p = G.player;
+  if (enter && !(p.mats['사무라이들의 성배'] > 0)) { notify('💬 사무라이들의 성배가 있어야 들어갈 수 있어요', '#ff9a9a'); return; }
+  const s = G.map.starts[enter ? 'sakuraMark' : 'sakuraBack'];
+  if (s) warpTo(s.x, s.y);
 };
 
 // 꼭대기 층 제단: 들어올 때마다(용력석 1개) 해방의 부적 1개
