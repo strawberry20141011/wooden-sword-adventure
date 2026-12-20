@@ -888,6 +888,38 @@ function bossSkills(m, dt, d, enr) {
     }, S.delay * 1000);
     return true;
   }
+  // 포자링·파라다이스 무사 (쇼츠 「2세계 사냥터 총정리」): 자기 둘레 빨간 네모가 진해짐 → 안에 있으면 맞음
+  for (const key of ['sporeBox', 'musaBox']) {
+    if (!skills.includes(key) || m.cds[key] > 0 || d > 3.5) continue;
+    const S = BOSS_SKILLS[key];
+    m.cds[key] = S.cd / enr;
+    const bx = m.x, by = m.y, hw = S.size / 2;
+    effect({ type: 'line', x: bx - hw, y: by, dx: 1, dy: 0, len: S.size, width: S.size, dur: S.delay * 0.5, color: '#7a1a22' });
+    setTimeout(() => { if (!m.dead) effect({ type: 'line', x: bx - hw, y: by, dx: 1, dy: 0, len: S.size, width: S.size, dur: S.delay * 0.5, color: '#ff3a4a' }); }, S.delay * 500);
+    m.state = 'slamWait'; m.slamT = S.delay + 0.25;
+    setTimeout(() => {
+      if (m.dead) return;
+      if (S.ring) effect({ type: 'ring', x: bx, y: by, radius: hw, color: S.ring, dur: 0.3 });
+      else effect({ type: 'line', x: bx - hw, y: by, dx: 1, dy: 0, len: S.size, width: S.size, dur: 0.2, color: '#ffffff' });
+      if (!p.dead && Math.abs(p.x - bx) < hw + p.r && Math.abs(p.y - by) < hw + p.r) hitPlayer(m.atk * S.dmg, m);
+    }, S.delay * 1000);
+    return true;
+  }
+  // 서리 늑대 (쇼츠 「확률 검증 - 서리 늑대 편」): 앞에 넓은 빨간 네모 → 그 위로 돌진하며 빨간 자국
+  if (skills.includes('wolfDash') && m.cds.wolfDash <= 0 && d < 8) {
+    const S = BOSS_SKILLS.wolfDash, a = Math.atan2(p.y - m.y, p.x - m.x), dx = Math.cos(a), dy = Math.sin(a), x0 = m.x, y0 = m.y;
+    m.cds.wolfDash = S.cd / enr;
+    effect({ type: 'line', x: x0, y: y0, dx, dy, len: S.len, width: S.width, dur: S.delay, color: '#ff3a4a', owner: m });
+    m.state = 'slamWait'; m.slamT = S.delay + 0.3;
+    setTimeout(() => {
+      if (m.dead) return;
+      let t = 0; while (t < S.len && !collides(x0 + dx * (t + 0.3), y0 + dy * (t + 0.3), m.r * 0.6, false, null)) t += 0.3;
+      m.x = x0 + dx * t; m.y = y0 + dy * t;
+      effect({ type: 'line', x: x0, y: y0, dx, dy, len: t, width: 0.35, dur: 0.4, color: '#ff2a3a' });
+      if (!p.dead && segDist(p.x, p.y, x0, y0, dx, dy, t) < S.width / 2 + p.r) hitPlayer(m.atk * S.dmg, m);
+    }, S.delay * 1000);
+    return true;
+  }
   // 크람푸스 (영상 「저주작 1시간」 143~145초·284초): 자기 둘레 빨간 네모가 커짐 → 초승달 칼날이 네모 안을 휘저음
   if (skills.includes('krampusBox') && m.cds.krampusBox <= 0 && d < 7) {
     const S = BOSS_SKILLS.krampusBox;

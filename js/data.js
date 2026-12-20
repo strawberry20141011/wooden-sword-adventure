@@ -431,7 +431,7 @@ export const MONSTERS = {
   // ---------------- 2세계 (위키 「엔티티」) ----------------
   // hpFix: 위키 체력 그대로. 위키에 공격 방법이 없는 몹은 기본 공격만 함
   // talk: 위키 「평상/전투 시 대사」, noExp: 위키 「경험치를 주지 않는다」, wdrops: 무기 드랍 (위키 「무기」)
-  sporeling:    { name: '포자링',       look: 'sporeling',   color: '#c86a8a', hpFix: 100000,  atk: 1.0, def: 0,   speed: 2.2, size: 0.5,
+  sporeling:    { skills: ['sporeBox'], name: '포자링',       look: 'sporeling',   color: '#c86a8a', hpFix: 100000,  atk: 1.0, def: 0,   speed: 2.2, size: 0.5,
                   drops: [['맹독', 100, 1, 2]] },
   citizenBrown: { name: '갈색 옷 주민', look: 'citizen', color: '#7a5434', hpFix: 250000,  atk: 0.9, def: 0,   speed: 2.6, size: 0.45, noExp: true,
                   talk: ['그러니까 ㅋㅋ', '힘도 제대로 못쓰겠네ㅋㅋ', '하핳 1차원 하층민들이네?'], drops: [['마나석', 25, 1, 1]] },
@@ -457,7 +457,7 @@ export const MONSTERS = {
                   drops: [['조화석', 100, 1, 3], ['마력 정수', 60, 1, 3], ['악령', 5, 1, 1]], wdrops: [['천멸추', 0.5]] },
   royalGuard:   { name: '왕의 호위무사', look: 'royalGuard', color: '#c8a040', hpFix: 500000,  atk: 1.5, def: 1.3, speed: 2.6, size: 0.55,
                   drops: [['조화석', 100, 1, 2], ['마력 정수', 60, 1, 2], ['악령', 5, 1, 1]], wdrops: [['천멸추', 0.05]] },
-  paradiseMusa: { xp: 1000000, name: '파라다이스 무사', look: 'paradiseMusa', color: '#f2c6d8', hpFix: 1500000, atk: 1.6, def: 0, speed: 3.0, size: 0.55,
+  paradiseMusa: { skills: ['musaBox'], xp: 1000000, name: '파라다이스 무사', look: 'paradiseMusa', color: '#f2c6d8', hpFix: 1500000, atk: 1.6, def: 0, speed: 3.0, size: 0.55,
                   talk: ['강함만이 살길!', '파라다이스에 들어왔으면 싸워라!', '나도 언젠가 수장이 되길.'],
                   drops: [['벚꽃', 100, 1, 3], ['청화', 1.25, 1, 1]] },
   // 청악관 (위키: 일명 파수, 체력 15M, 방어력 없음. 공격 방법은 위키에 없어서 기본 공격만)
@@ -470,7 +470,7 @@ export const MONSTERS = {
                   skills: ['chiefBox', 'chiefRush'],
                   drops: [['공헌도', 100, 1, 1], ['파라다이스 수장의 인정', 100, 1, 1]] },
   // 눈보라 계곡터 · 감시요새 · 무너진 폐허 (위키 체력·드랍·대사. 공격 방법은 위키에 없어서 기본 공격만)
-  frostWolf:    { name: '서리 늑대', look: 'frostWolf', color: '#dfeaf4', hpFix: 3000000, atk: 1.7, def: 0, speed: 3.4, size: 0.6,
+  frostWolf:    { skills: ['wolfDash'], name: '서리 늑대', look: 'frostWolf', color: '#dfeaf4', hpFix: 3000000, atk: 1.7, def: 0, speed: 3.4, size: 0.6,
                   drops: [['털가죽', 100, 1, 3], ['늑대 이빨', 10, 1, 1], ['프로스티 정수', 1, 1, 1]] },
   arcana:       { skills: ['stripShot'], name: '아르카나', look: 'arcana', color: '#6ab8ff', hpFix: 30000000, atk: 2.4, def: 0, speed: 3.0, size: 1.0, boss: true, exp: 22,
                   talk: ['나 아르카나, 내 이름은 들어봤겠지?', '마나코어까지 통째로 꿰뚫어주지', '내 활을 맞고도 살아있는 자는 본적없어'],
@@ -613,6 +613,9 @@ export const BOSS_SKILLS = {
   kaldrakDomain: { cd: 22, delay: 1.5, time: 3, tick: 0.25, dmg: 0.9 },   // 칼드라크 2페이즈 (회복 끝난 뒤): 영역전개 — 방 전체가 빨개지고 칼자국이 쏟아짐 (거의 밖에 있어도 맞음)
   stripShot:  { cd: 4, delay: 0.8, len: 16, width: 1.6, speed: 18, r: 0.8, dmg: 1.6 }, // 아르카나·얼어붙은 핏빛 (영상): 나를 향해 넓은 빨간 줄 → 그 줄 따라 큰 빨간 화살/검기가 날아옴
   frontBox:   { cd: 7, delay: 0.9, len: 10, width: 6, dmg: 2.0 },  // 얼어붙은 핏빛 (영상): 앞쪽에 커다란 빨간 네모 → 내려침
+  sporeBox:   { cd: 4, delay: 0.7, size: 5, dmg: 1.5 },              // 포자링 (쇼츠 「2세계 사냥터 총정리」 6초): 자기 둘레 빨간 네모가 진해짐 → 그 안을 때림
+  musaBox:    { cd: 4, delay: 0.7, size: 6, dmg: 1.6, ring: '#ff4ad0' }, // 파라다이스 무사 (같은 쇼츠 60~62초): 자기 둘레 빨간 네모 → 분홍 원 베기
+  wolfDash:   { cd: 4, delay: 0.6, len: 9, width: 2.4, dmg: 1.6 },    // 서리 늑대 (쇼츠 「확률 검증 - 서리 늑대 편」): 앞에 넓은 빨간 네모 → 그 위로 돌진, 빨간 자국
   krampusBox: { cd: 5, grow: 1.0, size: 9, slash: 0.6, tick: 0.2, dmg: 0.7 }, // 크람푸스 (영상): 자기 둘레에 빨간 네모가 1초 동안 커짐 → 그 안을 초승달 칼날이 휘저음
   chiefBox:  { cd: 6, delay: 1.0, w: 9, h: 6, slash: 1.5, tick: 0.3, dmg: 0.6 },   // 최초의 파라다이스 수장: 넓은 빨간 네모 → 그 안을 1.5초 동안 베기
   chiefRush: { cd: 5, delay: 0.7, len: 14, width: 1.6, dmg: 2.0 },                 // 최초의 파라다이스 수장: 좁고 긴 빨간 줄 → 그 줄 따라 돌진
