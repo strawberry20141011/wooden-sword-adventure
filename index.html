@@ -4,32 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>나무검 모험기</title>
-  <link rel="stylesheet" href="style.css?v=dd16cf33">
+  <link rel="stylesheet" href="style.css?v=e6c04c7a">
   <script type="importmap">
     {
  "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "./js/combat.js": "./js/combat.js?v=a17f83e8",
+  "./js/chat.js": "./js/chat.js?v=83082806",
+  "./js/combat.js": "./js/combat.js?v=8009a43c",
   "./js/config.js": "./js/config.js?v=8d540499",
   "./js/data.js": "./js/data.js?v=e2ab9b85",
   "./js/decor.js": "./js/decor.js?v=f80c244b",
-  "./js/draw3d.js": "./js/draw3d.js?v=152014d5",
+  "./js/draw3d.js": "./js/draw3d.js?v=4242f52f",
   "./js/floortex.js": "./js/floortex.js?v=628d7922",
   "./js/fx.js": "./js/fx.js?v=3d31988a",
   "./js/gfx.js": "./js/gfx.js?v=8b048eb6",
   "./js/loot.js": "./js/loot.js?v=a238ded3",
   "./js/luna.js": "./js/luna.js?v=82f1a264",
-  "./js/main.js": "./js/main.js?v=4a45de48",
+  "./js/main.js": "./js/main.js?v=0cedb8a6",
   "./js/maps.js": "./js/maps.js?v=93796d9f",
   "./js/market.js": "./js/market.js?v=b42e06db",
   "./js/models.js": "./js/models.js?v=9c21560e",
+  "./js/net.js": "./js/net.js?v=f6753c2c",
   "./js/online.js": "./js/online.js?v=affd1d8c",
-  "./js/overlay.js": "./js/overlay.js?v=330e4dd9",
+  "./js/overlay.js": "./js/overlay.js?v=ed82e4b1",
   "./js/palace.js": "./js/palace.js?v=224b2fae",
   "./js/player.js": "./js/player.js?v=058cb567",
   "./js/props.js": "./js/props.js?v=9c41211e",
-  "./js/raid.js": "./js/raid.js?v=a0471f45",
+  "./js/raid.js": "./js/raid.js?v=ae67a96f",
   "./js/save.js": "./js/save.js?v=2dfee288",
   "./js/skills.js": "./js/skills.js?v=da6c5bd3",
   "./js/state.js": "./js/state.js?v=dd002a2a",
@@ -37,8 +39,8 @@
   "./js/swordview.js": "./js/swordview.js?v=9353a168",
   "./js/terrain.js": "./js/terrain.js?v=a134aa98",
   "./js/trade.js": "./js/trade.js?v=f66ceb0a",
-  "./js/ui.js": "./js/ui.js?v=2da0a9a4",
-  "./js/world.js": "./js/world.js?v=c252504a"
+  "./js/ui.js": "./js/ui.js?v=7e91bdb9",
+  "./js/world.js": "./js/world.js?v=9d2ad5a6"
  }
 }
   </script>
@@ -68,7 +70,8 @@
       <button data-open="trade">💱 거래 (J)</button>
       <button data-open="pause">⏸ (Esc)</button>
     </div>
-    <div id="bossbar" class="hidden"><span id="boss-name"></span><div id="boss-fill"></div></div>
+    <div id="bossbar" class="hidden"><span id="boss-name"></span><div id="boss-fill"></div><div id="boss-contrib"></div></div>
+    <div id="chat" class="hidden"><div id="chat-log"></div><input id="chat-in" class="hidden" maxlength="100" placeholder="채팅 (Enter 보내기 · Esc 닫기)" autocomplete="off"></div>
     <div id="area-banner"></div>
     <div id="notes"></div>
     <div id="npc-hint" class="hidden"></div>
@@ -102,6 +105,6 @@
   </div>
 
 
-  <script type="module" src="js/main.js?v=4a45de48"></script>
+  <script type="module" src="js/main.js?v=0cedb8a6"></script>
 </body>
 </html>

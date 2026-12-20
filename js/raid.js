@@ -7,8 +7,9 @@ import { notify, effect, addText, burst } from './fx.js';
 import { hitPlayer, damageMonster } from './combat.js';
 import { learn } from './skills.js';
 
-// 보스 러시: 위키 「고블린 마을 ~ 아틀란티스 3관문의 모든 보스」 중 지금 게임에 있는 1세계 보스
-export const RUSH_ORDER = ['goblinChief', 'samurai', 'gate1', 'gate2', 'gate3', 'guardian'];
+// 보스 러시: 위키 「고블린 마을 ~ 아틀란티스 3관문까지의 모든 보스」 (1세계 → 2세계, 레벨 순)
+export const RUSH_ORDER = ['goblinChief', 'samurai', 'gate1', 'gate2', 'gate3', 'guardian',
+  'darkLeader', 'krampus', 'hallucination', 'paradiseChief', 'arcana', 'frozenBlood', 'owen', 'brachion', 'scala', 'poseidon'];
 export const RUSH_LV = 10;      // 위키: 들어가는 레벨 10
 export const LAVA_LV = 50;      // 위키: 용암동굴 레이드 +50 레벨
 export const LAVA_TICKET = '용암 레이드 티켓';

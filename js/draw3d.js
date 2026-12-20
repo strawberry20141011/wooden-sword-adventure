@@ -10,6 +10,7 @@ import { makePlayer, setPlayerEquip, makeViewModel, setViewEquip, makeNpc, makeM
 import { updateSword } from './swords.js';
 import { BLOB, TRUNK, DECOR_PARTS, blockKind, wallTreeKind, buildDecor, updateDecor } from './decor.js';
 import { GFX, buildSky, updateSky, setupPost, resizePost, updateGrass } from './gfx.js';
+import { NET } from './net.js';
 
 // 시점: false = 3인칭 자유 회전, true = 1인칭 (나중에 바꾸기 버튼용으로 남겨 둠)
 export const FIRST_PERSON = false;
@@ -369,6 +370,7 @@ export function render3d(dt) {
 
   if (FIRST_PERSON) updateViewModel(p, dt); // 1인칭: 손과 검만
   else drawPlayerBody(p);
+  drawPeers(dt); // 같은 사냥터의 다른 사람들
 
   // NPC
   for (const M of npcModels) {
@@ -748,3 +750,31 @@ function syncEffects(p) {
 const guardRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.04, 8, 32), new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true }));
 guardRing.rotation.x = Math.PI / 2;
 
+
+// ---------------- 같은 세계: 다른 사람 캐릭터 ----------------
+const peerModels = new Map();
+function drawPeers(dt) {
+  const map = G.map, seen = new Set();
+  for (const [id, pe] of Object.entries(NET.peers)) {
+    if (pe.x == null || pe.rx == null) continue;
+    seen.add(id);
+    let M = peerModels.get(id);
+    if (!M) { M = makePlayer(); ents.add(M.root); peerModels.set(id, M); M.walk = 0; M.lx = pe.rx; M.ly = pe.ry; M.swing = 0; M.lastSw = pe.sw; }
+    const moving = Math.hypot(pe.rx - M.lx, pe.ry - M.ly) > 0.004;
+    M.lx = pe.rx; M.ly = pe.ry;
+    if (moving) M.walk += dt;
+    if (pe.sw !== M.lastSw) { M.lastSw = pe.sw; M.swing = 0.25; } // 칼을 휘두름
+    if (M.swing > 0) M.swing -= dt;
+    const w = pe.w || [0, 0];
+    setPlayerEquip(M, { weapon: { tier: w[0] | 0, plus: w[1] | 0 } });
+    updateSword(M.swordModel, G.time);
+    const h = map.groundAt(pe.rx, pe.ry);
+    M.hv = (M.hv == null || Math.abs(M.hv - h) > 3) ? h : M.hv + (h - M.hv) * Math.min(1, dt * 12);
+    M.root.position.set(pe.rx, M.hv, pe.ry);
+    M.root.rotation.y = -(pe.a || 0);
+    M.sword.rotation.y = M.swing > 0 ? (M.swing / 0.25 - 0.5) * 2.2 : 0;
+    M.animate(M.walk, moving, 12);
+    M.root.visible = !pe.dead;
+  }
+  for (const [id, M] of peerModels) if (!seen.has(id)) { ents.remove(M.root); M.dispose(); peerModels.delete(id); }
+}

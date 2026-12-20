@@ -15,6 +15,8 @@ import { learn, useMany } from './skills.js';
 import { tradeHtml, tradeAct, setTradeSearch } from './trade.js';
 import { marketHtml, marketAct, setMarketRedraw, inTrade, cancelTrade, updateLobbyLv } from './market.js';
 import { ON } from './online.js';
+import { chatOff, setChatOff } from './chat.js';
+import { NET, nameOf, myId } from './net.js';
 import { RUSH_ORDER, RUSH_LV, LAVA_LV, LAVA_TICKET, canEnterRush, enterRush, canEnterLava, enterLava, DESERT_LV, DESERT_KEY, canEnterDesert, enterDesert, GOBLIN_LV, GOBLIN_KEY, canEnterGoblin, enterGoblin } from './raid.js';
 import { statusList } from './combat.js';
 import { recLevel, AREAS } from './maps.js';
@@ -152,6 +154,21 @@ export function updateHud() {
     bb.classList.remove('hidden');
     setText($('boss-name'), `${boss.def.name}  ${Math.max(0, Math.ceil(boss.hp)).toLocaleString()} / ${boss.maxHp.toLocaleString()}${boss.enraged ? '  (분노)' : ''}`);
     $('boss-fill').style.width = (100 * Math.max(0, boss.hp) / boss.maxHp) + '%';
+    // 기여도: 누가 보스 최대 체력의 몇 %를 깎았나 (많은 순)
+    if ((UI.bcT = (UI.bcT || 0) - 1) <= 0) {
+      UI.bcT = 10;
+      const c = boss.contrib || {};
+      const rows = Object.entries(c).filter(([, d]) => d > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const el = $('boss-contrib');
+      el.textContent = '';
+      for (const [id, d] of rows) {
+        const r = document.createElement('div');
+        r.className = 'bc' + (id === myId() ? ' me' : '');
+        r.textContent = nameOf(id);
+        const i = document.createElement('i'); i.textContent = (100 * d / boss.maxHp).toFixed(2) + '%';
+        r.appendChild(i); el.appendChild(r);
+      }
+    }
   } else bb.classList.add('hidden');
 
   // NPC 안내
@@ -171,7 +188,7 @@ export function openWin(name) {
   if (name === 'trade') updateLobbyLv();
   UI.open = name;
   if (G.hooks.unlock) G.hooks.unlock(); // 창을 누를 수 있게 마우스 풀기
-  G.paused = true;
+  G.paused = !ON.user; // 온라인(같은 세계)에서는 창을 열어도 게임이 멈추지 않음
   $('win').classList.remove('hidden');
   refresh();
 }
@@ -845,6 +862,7 @@ function pauseHtml() {
     <p>마우스 감도:
       ${['slow', 'normal', 'fast'].map((k, i) => `<button class="sm${G.sens === k ? ' on' : ''}" data-act="sens" data-k="${k}">${['느리게', '보통', '빠르게'][i]}</button>`).join('')}</p>
       <p>쉬프트락 (Shift): <button class="sm${G.shiftLock ? ' on' : ''}" data-act="shiftlock" data-k="on">켜기</button><button class="sm${G.shiftLock ? '' : ' on'}" data-act="shiftlock" data-k="off">끄기</button></p>
+      ${ON.user ? `<p>채팅 (Enter로 쓰기): <button class="sm${chatOff() ? '' : ' on'}" data-act="chatSet" data-k="on">켜기</button><button class="sm${chatOff() ? ' on' : ''}" data-act="chatSet" data-k="off">끄기</button></p>` : ''}
     <button class="go" data-act="close">계속하기</button>
     <button class="go" data-act="title">시작 화면으로</button>
   </div>`;
@@ -941,6 +959,7 @@ export function bindWindow(onTitle) {
     else if (act === 'filter') UI.bagFilter = t.dataset.f;
     else if (act === 'sens') G.hooks.setSens(t.dataset.k);
     else if (act === 'shiftlock') G.hooks.setShiftLock(t.dataset.k === 'on');
+    else if (act === 'chatSet') setChatOff(t.dataset.k === 'off');
     else if (act === 'stat') addStat(t.dataset.k);
     else if (act === 'stat5') for (let i = 0; i < 5; i++) addStat(t.dataset.k);
     else if (act === 'coreFeed') { const m = t.dataset.k, n = t.dataset.n === 'max' ? (p.mats[m] || 0) : +t.dataset.n; feedCore(p, m, n); }

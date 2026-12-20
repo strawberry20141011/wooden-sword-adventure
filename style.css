@@ -247,3 +247,17 @@ body.nocursor, body.nocursor * { cursor: none !important; }
 #trade-req { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 9000; background: rgba(20,14,8,.95); border: 2px solid #ffd24a; border-radius: 10px; padding: 10px 16px; color: #fff; font-size: 16px; pointer-events: auto; }
 #trade-req button { margin-left: 8px; padding: 4px 14px; }
 #trade-req.hidden { display: none; }
+
+/* 보스 기여도 (원작처럼 보스 체력바 오른쪽에 이름·퍼센트) */
+#boss-contrib { position: absolute; left: calc(100% + 12px); top: 0; text-align: center; font: bold 12px "Malgun Gothic", sans-serif; line-height: 1.25; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
+#boss-contrib .bc { color: #fff; margin-bottom: 3px; }
+#boss-contrib .bc.me { color: #ffe14a; }
+#boss-contrib .bc i { display: block; font-style: normal; }
+/* 채팅 */
+#chat { position: absolute; left: 12px; top: 178px; width: 340px; pointer-events: auto; }
+#chat-log { max-height: 190px; overflow-y: auto; font-size: 13px; line-height: 1.45; }
+#chat-log .cl { color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; transition: opacity .6s; word-break: break-all; }
+#chat-log .cl b { color: #9fd8ff; }
+#chat-log .cl.me b { color: #ffe14a; }
+#chat-in { width: 100%; margin-top: 4px; padding: 6px 8px; background: rgba(0,0,0,.7); color: #fff; border: 1px solid #888; border-radius: 6px; font-size: 13px; box-sizing: border-box; }
+#chat.hidden, #chat-in.hidden { display: none; }

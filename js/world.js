@@ -4,6 +4,7 @@ import { T, getWorld, recLevel, AREAS } from './maps.js';
 import { MONSTERS, monsterStats, RESPAWN, BOSS_SKILLS } from './data.js';
 import { hitPlayer, fireProjectile, applyStatus } from './combat.js';
 import { effect, addText, notify, burst } from './fx.js';
+import { NET, canSpawn, newMonId, myId, othersHere, handOff, peersNear, srcFrom, setNetHooks, netOn } from './net.js';
 
 export { G };
 
@@ -104,8 +105,12 @@ export function updateZones(force) {
   } else if (force && G.hooks.onZone) G.hooks.onZone(p.area, null, true);
   if (!force && (zoneCheck -= 1) > 0) return;
   zoneCheck = 30;
+  if (!canSpawn()) return; // 같은 세계: 몹은 방장만 만듦
+  // 나나 같은 사냥터 사람 둘레의 구역을 켬 (온라인이면 지금 사냥터 것만)
+  const near = (r, area) => (netOn() && area && area !== p.area) ? false
+    : rectDist(r, p.x, p.y) < NEAR || Object.values(NET.peers).some(pe => pe.x != null && rectDist(r, pe.x, pe.y) < NEAR);
   for (const z of m.zones) {
-    const on = rectDist(z.rect, p.x, p.y) < NEAR;
+    const on = near(z.rect, z.area);
     if (on && !z.on) {
       z.on = true;
       G.respawns = G.respawns.filter(r => r.zone !== z);
@@ -120,8 +125,9 @@ export function updateZones(force) {
       G.respawns = G.respawns.filter(r => r.zone !== z);
     }
   }
+  const nearR = (b) => near(b.rect, b.area);
   for (const b of m.bossRooms) {
-    const near = rectDist(b.rect, p.x, p.y) < NEAR;
+    const near = nearR(b);
     if (near && !b.on && b.kept) { if (!b.kept.dead) { calm(b.kept); G.monsters.push(b.kept); } b.kept = null; } // 치워 둔 보스를 그대로
     if (!near && b.on) { const bo = G.monsters.find(mo => mo.src === b && !mo.dead); if (bo) b.kept = bo; }
     b.on = near;
@@ -145,6 +151,7 @@ function makeMonster(key, lv, x, y, src) {
     state: 'idle', wanderT: Math.random() * 2, tx: x, ty: y,
     atkCd: Math.random(), windup: 0, slow: 0, frozen: 0, burn: 0, burnDps: 0, burnTick: 0,
     provoked: 0, hitFlash: 0, face: 1, anim: Math.random() * 10, cds: {}, enraged: false, dead: false,
+    id: newMonId(), owner: myId(), shared: !(src && src.raid), contrib: {}, mirror: false,
   };
 }
 
@@ -166,7 +173,7 @@ function freeSpot(rect, minPlayerDist, area) {
 }
 
 function spawnInZone(z, initial) {
-  if (!z.on) return;
+  if (!z || !z.on || !canSpawn()) return;
   const s = freeSpot(z.rect, initial ? 9 : 13, z.area);
   if (!s) { G.respawns.push({ zone: z, t: G.time + 3 }); return; }
   // 안쪽으로 갈수록 레벨이 높음 (axis: x+ 오른쪽, x- 왼쪽, y- 앞쪽)
@@ -180,7 +187,7 @@ function spawnInZone(z, initial) {
 }
 
 function trySpawnBoss(b) {
-  if (!b.on) return;
+  if (!b.on || !canSpawn()) return;
   if (G.monsters.some(m => m.src === b && !m.dead)) return;
   if ((G.bossTimers[b.flag] || 0) > Date.now()) return;
   if (b.once && G.flags[b.flag]) return;                    // 한 번 부수면 끝 (알 수 없는 바닥)
@@ -209,14 +216,14 @@ export function onMonsterDead(m) {
   const i = G.monsters.indexOf(m);
   if (i >= 0) G.monsters.splice(i, 1);
   if (m.src && m.src.raid) { if (G.hooks.onRaidKill) G.hooks.onRaidKill(m); return; }
-  if (m.boss) {
+  if (m.boss && m.src) {
     G.bossTimers[m.src.flag] = Date.now() + RESPAWN.boss * 1000;
     if (m.src.opens && !G.flags[m.src.flag]) {
       G.flags[m.src.flag] = true;
       notify(m.src.openMsg || (m.src.flag === 'gate3' ? '1세계 최종 보스 겨울성의 수호신을 쓰러뜨렸다!' : '다음 문이 열렸다!'), '#ffd24a');
     }
     if (m.src.keyFlag) G.flags[m.src.keyFlag] = 'used';     // 한 번 잡으면 다시 열쇠가 필요 (문은 나갈 때까지 열려 있음)
-  } else {
+  } else if (m.src && G.map.zones.includes(m.src)) {
     G.respawns.push({ zone: m.src, t: G.time + RESPAWN.normal });
   }
 }
@@ -230,8 +237,7 @@ export function updateSpawns(dt) {
   bossCheck -= dt;
   if (bossCheck <= 0) {
     bossCheck = 1;
-    worldBossTick();
-    rareTick();
+    if (canSpawn()) { worldBossTick(); rareTick(); }
     for (const b of G.map.bossRooms) trySpawnBoss(b); // 플레이어가 방 안에 있어도 15초 지나면 생김
   }
 }
@@ -290,8 +296,22 @@ export function updateMonsters(dt) {
       if (m.bleedTick <= 0) { m.bleedTick = 0.5; G.hooks.bleedTick(m); if (m.dead) continue; }
     }
     if (m.curse > 0) m.curse -= dt;
+    if (m.mirror) { // 남이 맡은 몹: 받은 자리로 부드럽게
+      if (m.nx != null) { const k = Math.min(1, dt * 8); m.x += (m.nx - m.x) * k; m.y += (m.ny - m.y) * k; }
+      continue;
+    }
     if (m.def.healAura) healAura(m, dt);
-    if (m.def.still) continue;   // 광석·바닥·기억 조각: 움직이지도 때리지도 않음
+    if (m.def.still) continue;
+    if (m.shared && othersHere() && (m.hoT = (m.hoT ?? Math.random() * 0.5) - dt) <= 0) {
+      m.hoT = 0.5;
+      const reach = m.provoked > 0 ? 14 : 7;
+      const meOk = !p.dead && (m.boss && m.room ? inRect(m.room, p.x, p.y, 0.3) : Math.hypot(p.x - m.x, p.y - m.y) < reach);
+      if (!meOk) {
+        const c = peersNear(m.x, m.y, !!(m.boss && m.room), m.room, reach);
+        if (c.length) { handOff(m, c[0].id); continue; }
+        if (NET.hostId && NET.hostId !== myId() && NET.peers[NET.hostId]) { handOff(m, NET.hostId); continue; }
+      }
+    }   // 광석·바닥·기억 조각: 움직이지도 때리지도 않음
     if (m.def.yellowCube && cubeTick(m, dt)) continue; // 노란 큐브: 잠깐 멈춤 (그때 때리기)
     if (m.crystal) { m.crystal.t -= dt; if (m.crystal.t <= 0) { G.hooks.crystalBoom(m); if (m.dead) continue; } }
     if (m.frozen > 0) { m.frozen -= dt; continue; }
@@ -1213,3 +1233,25 @@ function bossSkills(m, dt, d, enr) {
   }
   return false;
 }
+
+// ---------- 같은 세계: 남이 보낸 몹 받기 ----------
+function mirrorIn(s, from, owned) {
+  const p = G.player;
+  if (!s || !p || s.a !== p.area || !MONSTERS[s.k]) return;
+  let m = G.monsters.find(x => x.id === s.i);
+  if (!m) {
+    const src = srcFrom(s.s || '', s.k, s.a);
+    m = makeMonster(s.k, s.l, s.x, s.y, src);
+    m.id = s.i;
+    m.room = s.rm || (src && src.rect && m.boss ? src.rect : null);
+    if (m.boss) m.cds = { slam: 3, shoot: 2, dash: 4 };
+    m.x = s.x; m.y = s.y;
+    G.monsters.push(m);
+  } else if (!owned && !m.mirror && from > myId()) return; // 둘 다 주인이라고 하면 이름표가 앞선 쪽이 맡음
+  if (owned) { m.mirror = false; m.owner = myId(); calm(m); m.x = s.x; m.y = s.y; m.nx = null; }
+  else { m.mirror = true; m.owner = from; m.nx = s.x; m.ny = s.y; m.state = s.st || 'idle'; }
+  m.hp = s.h; m.maxHp = s.H; m.seen = G.time;
+  if (s.c) m.contrib = s.c;
+  m.enraged = !!s.e; m.phase2 = !!s.p2;
+}
+setNetHooks({ mirror: mirrorIn, calm });

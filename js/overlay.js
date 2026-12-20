@@ -2,6 +2,8 @@
 import { G } from './state.js';
 import { AREAS } from './maps.js';
 import { toScreen } from './draw3d.js';
+import { NET } from './net.js';
+import { mySay } from './chat.js';
 import { COMBAT } from './data.js';
 
 let cv, ctx, dpr = 1;
@@ -130,6 +132,15 @@ export function drawOverlay(dt) {
     text(n.name, s.x, s.y, '#9fffb0', 12);
     if (n.talk && Math.hypot(p.x - n.x, p.y - n.y) < 7) bubble(n.talk, s.x, s.y - 34, 1);
     if (Math.hypot(p.x - n.x, p.y - n.y) < 1.9) text(n.verb ? `[F] ${n.verb}` : '[F] 대화', s.x, s.y - 16, '#ffe14a', 13);
+  }
+  if (mySay.until > performance.now() && !p.dead) { const s = toScreen(p.x, 1.35, p.y); if (s) bubble(mySay.txt, s.x, s.y - 30, 1); }
+  // 같은 사냥터의 다른 사람: 이름·레벨, 채팅 말풍선
+  for (const pe of Object.values(NET.peers)) {
+    if (pe.rx == null || pe.dead || Math.hypot(pe.rx - p.x, pe.ry - p.y) > 40) continue;
+    const s = toScreen(pe.rx, 1.35, pe.ry);
+    if (!s) continue;
+    text(`${pe.name}${pe.lv ? '  Lv ' + pe.lv : ''}`, s.x, s.y, '#8fd8ff', 12);
+    if (pe.say && pe.say.until > performance.now()) bubble(pe.say.txt, s.x, s.y - 30, 1);
   }
   // 몬스터 이름·체력바 (보스는 화면 위 큰 체력바)
   for (const mo of G.monsters) {

@@ -13,6 +13,8 @@ import { initOverlay, resizeOverlay, drawOverlay, clearPopups } from './overlay.
 import { UI, GIFT_EVERY, buildHotbar, updateHud, openWin, closeWin, toggleWin, nearNpc, bindWindow } from './ui.js';
 import { save, load, hasSave, clearSave, syncSave } from './save.js';
 import { joinLobby, leaveLobby } from './market.js';
+import { netTick, netLeave } from './net.js';
+import { joinChat, leaveChat, openChat } from './chat.js';
 import { ON, initOnline, signIn, signUp, signOut, flushCloud, deleteAccount } from './online.js';
 import { claimTradeBag } from './trade.js';
 import { useLunaItem } from './luna.js';
@@ -88,6 +90,7 @@ const keys = new Set();
 addEventListener('keydown', (e) => {
   if (!running) return;
   if ((e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.key !== 'Escape') return; // 글자 칠 때는 게임 키로 안 씀
+  if (e.key === 'Enter' && !UI.open && openChat()) { e.preventDefault(); return; } // 채팅 쓰기
   const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   if (e.repeat && !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) return;
@@ -327,6 +330,7 @@ function frame(now) {
   lastT = now;
   if (running) {
     if (!G.paused) { update(dt); steerTurn(dt); }
+    netTick(dt); // 같은 세계: 내 위치·몹 보내기
     giftTick(dt);
     render3d(dt);
     $('lock-hint').classList.toggle('hidden', active() || !!UI.open || G.player.dead);
@@ -342,6 +346,8 @@ function frame(now) {
 function showTitle() {
   running = false;
   leaveLobby();
+  netLeave();
+  leaveChat();
   save();
   $('hud').classList.add('hidden');
   $('lock-hint').classList.add('hidden');
@@ -423,7 +429,7 @@ function startGame(fromSave) {
   if (p.fixSpawn) { const sp = G.map.spawnPts.find(s => s.area === p.fixSpawn); if (sp) p.spawn = { area: sp.area, x: sp.x, y: sp.y + 1.6 }; delete p.fixSpawn; }
   if (data && p.x != null) warpTo(p.x, p.y); else warpTo(st.x, st.y);
   raidOnStart();
-  if (ON.user) joinLobby(); // 접속한 사람 목록에 들어감 (사람끼리 거래)
+  if (ON.user) { joinLobby(); joinChat(); } // 접속한 사람 목록 (사람끼리 거래), 채팅
   if (data) setTimeout(claimTradeBag, 1200); // 예전 보관함 물건 → 가방
   if (p.area === 'village' && !data) p.aim = -Math.PI / 2;
   if (!data) setTimeout(() => notify('안내인 하루에게 가서 F를 눌러 보세요!', '#9fffb0'), 1500);

@@ -8,6 +8,7 @@ import { gainExp, useMp, mineDmg } from './player.js';
 import { rollLoot } from './loot.js';
 import { AREAS } from './maps.js';
 import { addText, notify, burst, effect } from './fx.js';
+import { netOn, netHit, netKilled, myId, setNetHooks } from './net.js';
 
 const DEG = Math.PI / 180;
 
@@ -43,6 +44,17 @@ export function damageMonster(m, raw, opt = {}) {
   if (!opt.pierceDef) dmg *= COMBAT.defK / (COMBAT.defK + m.defn); // 맹습: 방어력 관통
   dmg = Math.max(1, Math.round(dmg));
   if (D.metal) dmg = 1;   // 방어력 「메탈」: 한 번에 1씩만 닳음
+  // 같은 세계: 남이 맡은 몹은 피해를 주인에게 보냄 (화면에는 바로 보여 줌, 죽음은 주인이 알려 줌)
+  if (m.mirror) {
+    m.hp = Math.max(1, m.hp - dmg);
+    m.hitFlash = 0.12;
+    addText(m.x, m.y - m.r - 0.6, dmg, opt.color || '#ffffff');
+    if (opt.bleed) { m.bleed = 3; m.bleedHit = Math.max(m.bleedHit && m.bleed > 0 ? m.bleedHit : 0, p.atk * opt.bleed); }
+    netHit(m, dmg);
+    if (!opt.dot) onHitMonster(m, opt);
+    return;
+  }
+  m.contrib[myId()] = (m.contrib[myId()] || 0) + dmg; // 기여도: 내가 준 피해
   // 칼드라크 2페이즈 (위키: 체력이 일정 이하로 내려가면 60% 회복. 패턴 공략 영상: 「피가 50퍼가 깎인 칼드는 아무것도 안합니다」 → 회복 → 영역전개)
   if (D.phase2 && !m.phase2 && m.hp - dmg <= m.maxHp * 0.5) {
     m.phase2 = true; if (D.skills2) { m.skillsNow = D.skills2; m.cds = {}; m.stun = 2; } m.hp = Math.min(m.maxHp, Math.max(1, m.hp - dmg) + m.maxHp * D.phase2); m.dodges = D.dodge ? D.dodge[1] : 0;
@@ -65,9 +77,27 @@ export function damageMonster(m, raw, opt = {}) {
   if (m.hp <= 0 && !m.dead) killMonster(m, opt);
 }
 
+// 기여도: 최대 체력 중 내가 준 피해 비율 (혼자 잡았으면 1)
+export const KILL_SHARE = 0.07; // 7% 이상 때려야 처치로 침
+export function myShare(m) {
+  const c = m.contrib || {}, me = myId();
+  const others = Object.keys(c).some(k => k !== me && c[k] > 0);
+  if (!others) return 1;
+  return (c[me] || 0) / m.maxHp;
+}
 function killMonster(m, opt = {}) {
+  if (m.shared && netOn()) netKilled(m); // 같은 사냥터 사람들에게: 이 몹이 죽었어요 (+ 누가 얼마나 때렸는지)
+  finishKill(m, opt);
+}
+function finishKill(m, opt = {}) {
   const p = G.player;
   burst(m.x, m.y - 0.3, m.def.color, m.boss ? 40 : 12, m.boss ? 6 : 4);
+  const share = myShare(m);
+  if (share < KILL_SHARE) { // 7% 미만: 처치로 안 침 (보상·처치 수 없음)
+    if ((m.contrib || {})[myId()] > 0) addText(m.x, m.y - m.r - 1.2, `기여도 ${(share * 100).toFixed(1)}% — 7% 미만이라 보상 없음`, '#ff9a7a');
+    onMonsterDead(m);
+    return;
+  }
   // 권장 레벨보다 낮으면 경험치·골드·아이템(재료·장신구·기술) 모두 없음
   const under = p.lv < m.rec;
   if (under) addText(m.x, m.y - m.r - 1.2, '권장 레벨 미달 — 보상 없음', '#ff7a7a');
@@ -206,6 +236,7 @@ export function basicAttack() {
   if (G.hooks.claw && G.hooks.claw()) return; // 할퀴기·마나클로: 기본 공격이 손톱으로 바뀜
   const W = WEAPONS[p.equip.weapon.tier], WT = weaponType(p.equip.weapon);
   p.atkCd = W.speed * SWING_MUL;
+  p.swingN = (p.swingN || 0) + 1; // 같은 세계: 다른 사람 화면에서 칼을 휘두름
   const a = p.aim;
   p.swing = { t: 0, dur: Math.min(0.2, p.atkCd * 0.8), ang: a, stab: W.type === 'spear' };
   effect({ type: 'swing', x: p.x, y: p.y - 0.3, ang: a, arc: WT.arc * DEG, range: WT.range, dur: 0.18, follow: null });
@@ -301,3 +332,14 @@ export function updatePlayerCombat(dt) {
   updateSkills(dt);
 
 }
+
+// 같은 세계: 남이 내 몹을 때림 / 남이 맡은 몹이 죽음
+setNetHooks({
+  hitIn(m, d, from) {
+    if (m.dead || d <= 0) return;
+    m.contrib[from] = (m.contrib[from] || 0) + d;
+    m.hp -= d; m.hitFlash = 0.12; m.provoked = 6;
+    if (m.hp <= 0) killMonster(m, {});
+  },
+  killIn(m) { if (!m.dead) finishKill(m, {}); },
+});
