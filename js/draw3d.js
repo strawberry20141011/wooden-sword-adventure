@@ -8,7 +8,8 @@ import { buildTerrain, updateTerrain } from './terrain.js';
 import { LIGHTS } from './props.js';
 import { makePlayer, setPlayerEquip, makeViewModel, setViewEquip, makeNpc, makeMonster, poseMonster } from './models.js';
 import { updateSword } from './swords.js';
-import { DECOR_PARTS, blockKind, wallTreeKind, buildDecor, updateDecor } from './decor.js';
+import { BLOB, TRUNK, DECOR_PARTS, blockKind, wallTreeKind, buildDecor, updateDecor } from './decor.js';
+import { GFX, buildSky, updateSky, setupPost, resizePost, updateGrass } from './gfx.js';
 
 // 시점: false = 3인칭 자유 회전, true = 1인칭 (나중에 바꾸기 버튼용으로 남겨 둠)
 export const FIRST_PERSON = false;
@@ -52,6 +53,7 @@ export function init3d(canvas) {
   r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFSoftShadowMap;
+  r.outputColorSpace = THREE.SRGBColorSpace;
   V.renderer = r;
   V.scene = new THREE.Scene();
   V.camera = new THREE.PerspectiveCamera(FIRST_PERSON ? 70 : 55, 1, 0.05, 160);
@@ -64,7 +66,7 @@ export function init3d(canvas) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera; sc.left = -20; sc.right = 20; sc.top = 20; sc.bottom = -20; sc.near = 1; sc.far = 60;
-  sun.shadow.bias = -0.0008;
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
   target = new THREE.Object3D();
   V.scene.add(sun, target);
   sun.target = target;
@@ -73,9 +75,12 @@ export function init3d(canvas) {
   for (let i = 0; i < 6; i++) { const l = new THREE.PointLight('#ffffff', 0, 8, 1.6); V.scene.add(l); pool.push(l); }
   V.scene.fog = new THREE.Fog('#9fd0f0', 20, 60);
   V.scene.background = new THREE.Color('#9fd0f0');
+  V.sky = buildSky(V.scene);
 
   raycaster = new THREE.Raycaster();
   groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  resize3d();
+  setupPost(r, V.scene, V.camera);
   resize3d();
 }
 
@@ -84,6 +89,7 @@ export function resize3d() {
   V.renderer.setSize(innerWidth, innerHeight, false);
   V.camera.aspect = innerWidth / innerHeight;
   V.camera.updateProjectionMatrix();
+  resizePost(innerWidth, innerHeight, Math.min(2, window.devicePixelRatio || 1));
 }
 
 // 마우스가 가리키는 바닥 위치 (칸 단위)
@@ -126,9 +132,10 @@ const CONE = new THREE.ConeGeometry(0.5, 1, 7); CONE.userData.shared = true;
 const ROCK = new THREE.DodecahedronGeometry(0.5, 0); ROCK.userData.shared = true;
 const PARTS = {
   tree: [
-    [BOX, '#6b4a2a', [0, 0.4, 0], [0.22, 0.8, 0.22]],
-    [BOX, '#2f7a2f', [0, 1.15, 0], [0.95, 0.8, 0.95]],
-    [BOX, '#4c9a3e', [0, 1.68, 0], [0.6, 0.4, 0.6]],
+    [TRUNK, '#6b4a2a', [0, 0.42, 0], [0.24, 0.84, 0.24]],
+    [BLOB, '#2c7330', [0, 1.15, 0], [1.15, 0.92, 1.15]],
+    [BLOB, '#3a8a36', [0.24, 1.45, 0.12], [0.78, 0.7, 0.78]],
+    [BLOB, '#4fa042', [-0.2, 1.68, -0.15], [0.6, 0.54, 0.6]],
   ],
   rock: [[ROCK, '#7a736d', [0, 0.3, 0], [0.95, 0.7, 0.9]]],
   cactus: [
@@ -167,6 +174,7 @@ function addInstanced(kind, spots) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (const [geo, color, pos, scl, emis, tag] of PARTS[kind]) {
     const mat = lam(color, emis ? { emissive: new THREE.Color(emis) } : {});
+    if (geo.userData.flat) mat.flatShading = true;
     const im = new THREE.InstancedMesh(geo, mat, spots.length);
     spots.forEach((s, i) => {
       e.set(0, s.rot, 0); q.setFromEuler(e);
@@ -264,9 +272,11 @@ function zoneLight(dt, snap) {
   const F = FOG[key] || [20, 60];
   V.scene.fog.near += (F[0] - V.scene.fog.near) * k; V.scene.fog.far += (F[1] - V.scene.fog.far) * k;
   hemi.color.lerp(LC.sky.set(L.sky), k); hemi.groundColor.lerp(LC.ground.set(L.ground), k);
-  hemi.intensity += (L.hemi - hemi.intensity) * k;
-  sun.color.lerp(LC.sun.set(L.sun), k); sun.intensity += (L.sunI - sun.intensity) * k;
+  // 색 보정(ACES)을 쓰면서 그늘이 너무 어두워지지 않게 하늘빛을 조금 더 줌
+  hemi.intensity += (L.hemi * 1.45 - hemi.intensity) * k;
+  sun.color.lerp(LC.sun.set(L.sun), k); sun.intensity += (L.sunI * 1.1 - sun.intensity) * k;
   plight.intensity += (L.lamp - plight.intensity) * k;
+  updateSky(V.camera, key, V.scene.background, k);
   return key;
 }
 
@@ -424,8 +434,14 @@ export function render3d(dt) {
   sun.position.set(p.x - 7, p.hv + 16, p.y + 5);
   plight.position.set(p.x, p.hv + 1.6, p.y);
 
+  GFX.uTime.value = t;
+  // 느린 컴퓨터: 5초 넘게 초당 24장 아래면 빛 번짐을 끔
+  GFX.slow = (GFX.slow || 0) + (dt > 1 / 24 ? dt : -dt);
+  if (GFX.slow < 0) GFX.slow = 0;
+  if (GFX.slow > 5 && GFX.bloom && GFX.bloom.enabled) GFX.bloom.enabled = false;
+  updateGrass(world, map, p.x, p.y);
   V.renderer.autoClear = true;
-  V.renderer.render(V.scene, V.camera);
+  if (GFX.composer && !FIRST_PERSON) GFX.composer.render(dt); else V.renderer.render(V.scene, V.camera);
   if (FIRST_PERSON && !p.dead) {
     V.renderer.autoClear = false;
     V.renderer.clearDepth();

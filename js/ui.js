@@ -19,7 +19,7 @@ import { recLevel, AREAS } from './maps.js';
 import { save } from './save.js';
 import { goArea } from './world.js';
 import { CRAFTS2, RELICS, RELIC_SLOTS, hasRelic } from './data.js';
-import { canCraft2, craft2, useLunaItem, canMakeRelic, makeRelic, setRelic, clearRelic, sellMul } from './luna.js';
+import { useHoewol, canCraft2, craft2, useLunaItem, canMakeRelic, makeRelic, setRelic, clearRelic, sellMul } from './luna.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -69,10 +69,11 @@ const HOT = [
   { key: 'Q', kind: 'dash' },
   { key: 'E', kind: 'skill', i: 0 }, { key: 'R', kind: 'skill', i: 1 }, { key: 'T', kind: 'skill', i: 2 },
   { key: '1', kind: 'item', id: 'hp' }, { key: '2', kind: 'item', id: 'mp' },
+  { key: '3', kind: 'luna', id: 'tpBook' }, { key: '4', kind: 'luna', id: 'tp' },
 ];
 export function buildHotbar() {
   $('hotbar').innerHTML = HOT.map((h, i) =>
-    `<div class="hk${h.kind === 'item' ? ' item' : ''}" id="hk${i}"><span class="key">${h.key}</span><span class="ic"></span><span class="nm"></span><span class="cnt"></span><div class="cd"></div></div>`).join('');
+    `<div class="hk${h.kind === 'item' || h.kind === 'luna' ? ' item' : ''}" id="hk${i}"><span class="key">${h.key}</span><span class="ic"></span><span class="nm"></span><span class="cnt"></span><div class="cd"></div></div>`).join('');
 }
 
 let last = {};
@@ -119,6 +120,10 @@ export function updateHud() {
           off = SKILLS[id].mp === 'half' ? p.mp < 2 : p.mp < SKILLS[id].mp;
         }
       } else { name = '빈 칸'; }
+    } else if (h.kind === 'luna') {
+      const id = h.id === 'tpBook' && p.items.tpBookPlus ? 'tpBookPlus' : h.id, n = p.items[id] || 0;
+      icon = h.id === 'tp' ? '🌀' : '📒'; name = CONSUMABLES[id].name; count = String(n); off = !n;
+      if (h.id === 'tp') { k = Math.max(0, (p.tpReady || 0) - G.time) / 60; if (!p.tpMark || p.mp < 50) off = true; }
     } else {
       const ids = POTION_ORDER[h.id], n = ids.reduce((a, id) => a + (p.items[id] || 0), 0);
       const use = ids.find(id => p.items[id] > 0);
@@ -359,7 +364,8 @@ function matsHtml(withSell) {
     const M = MATERIALS[k];
     const sell = withSell && M.sell != null
       ? `<button class="sm" data-act="sellMat" data-k="${esc(k)}" data-n="1">1개 ${M.sell.toLocaleString()} G</button><button class="sm" data-act="sellMat" data-k="${esc(k)}" data-n="all">모두</button>` : '';
-    return `<div class="mat" title="${esc(k)}: 판매 ${M.sell == null ? '불가' : M.sell.toLocaleString() + ' G'}">${M.icon} ${esc(k)} <b>${p.mats[k].toLocaleString()}</b>${sell}</div>`;
+    const use = k === '회월핵' ? ' <button class="sm" data-act="hoewol">쓰기</button>' : '';
+    return `<div class="mat" title="${esc(k)}: 판매 ${M.sell == null ? '불가' : M.sell.toLocaleString() + ' G'}">${M.icon} ${esc(k)} <b>${p.mats[k].toLocaleString()}</b>${use}${sell}</div>`;
   }).join('') + '</div>';
 }
 
@@ -870,6 +876,7 @@ export function bindWindow(onTitle) {
     else if (act === 'starter') { const id = t.dataset.id; p.starter = id; learn(id, '기초 기술'); closeWin(); return; }
     else if (act === 'unslot') clearSlot(t.dataset.type, +t.dataset.i);
     else if (act === 'soup') { useConsumable('soup'); }
+    else if (act === 'hoewol') { useHoewol(); }
     else if (act === 'sellMat') {
       const k = t.dataset.k, M = MATERIALS[k];
       const n = t.dataset.n === 'all' ? (p.mats[k] || 0) : Math.min(1, p.mats[k] || 0);

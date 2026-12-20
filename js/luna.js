@@ -5,6 +5,7 @@ import { AREAS } from './maps.js';
 import { warpTo, goArea } from './world.js';
 import { recalc, useMp } from './player.js';
 import { notify, burst, askConfirm } from './fx.js';
+import { learn } from './skills.js';
 
 export { hasRelic };
 
@@ -67,6 +68,16 @@ export function useLunaItem(key) {
       notify(`스탯 포인트 ${n}개를 돌려받았어요 (C)`, '#ffe14a');
     });
   }
+}
+
+// 회월핵 쓰기 (위키: 흡풍월참이 있는 상태에서 회월핵 → 회천월극)
+export function useHoewol() {
+  const p = G.player;
+  if (!(p.mats['회월핵'] > 0)) return;
+  if (!p.skills['흡풍월참']) { notify('흡풍월참이 있어야 회월핵을 쓸 수 있어요', '#ff9a9a'); return; }
+  p.mats['회월핵']--; if (!p.mats['회월핵']) delete p.mats['회월핵'];
+  burst(p.x, p.y - 0.5, '#bfe0ff', 20);
+  learn('회천월극', '흡풍월참을 끼고 회월핵 사용');
 }
 
 // 마나 스토리지: 마나가 가득하면 넘치는 재생량을 저장, 모자라면 꺼내서 채움 (1초마다)

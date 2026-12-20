@@ -13,6 +13,7 @@ import { initOverlay, resizeOverlay, drawOverlay, clearPopups } from './overlay.
 import { UI, GIFT_EVERY, buildHotbar, updateHud, openWin, closeWin, toggleWin, nearNpc, bindWindow } from './ui.js';
 import { save, load, hasSave, clearSave } from './save.js';
 import { claimTradeBag } from './trade.js';
+import { useLunaItem } from './luna.js';
 import { updateRaid, raidMpMul, raidOnDeath, raidOnStart } from './raid.js';
 
 const $ = (id) => document.getElementById(id);
@@ -113,6 +114,8 @@ addEventListener('keydown', (e) => {
   else if (k === 't') useSkill(2);
   else if (k === '1') useConsumable('hp');
   else if (k === '2') useConsumable('mp');
+  else if (k === '3') useLunaItem(G.player.items.tpBookPlus ? 'tpBookPlus' : 'tpBook');
+  else if (k === '4') useLunaItem('tp');
   else if (k === 'f') {
     const n = nearNpc(); if (n) { if (n.id === 'paradiseNpc' && G.hooks.paradiseTalk && G.hooks.paradiseTalk()) return; if (n.id === 'palaceAltar') { G.hooks.palaceAltar(); return; } if (n.talk) { notify(`💬 ${n.name}: 「${n.talk}」`, '#ffd8e8'); return; } if (n.useItem || n.sellSkill) { npcUse(n); return; } UI.npcName = n.name; openWin(n.id); return; }
     // 스폰 설정 자리

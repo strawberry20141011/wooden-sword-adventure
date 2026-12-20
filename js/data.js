@@ -259,7 +259,7 @@ export const CRAFTS = [
 // items: 재료 대신 아이템 칸(p.items)에서 쓰는 것
 export const CRAFTS2 = [
   { out: '텔레포트 기록서', item: 'tpBook', gold: 50000, mats: { '철': 500, '다이아몬드': 15, '마나석': 1 } },
-  { out: '텔레포트', item: 'tp', gold: 7500, mats: { '금': 25, '고블린 코어': 3 } },
+  { out: '텔레포터', item: 'tp', gold: 7500, mats: { '금': 25, '고블린 코어': 3 } },
   { out: '텔레포트 기록서+', item: 'tpBookPlus', gold: 100000000, mats: { '공간 티끌': 30000, '용력석': 3 }, items: { tpBook: 1 } },
   { out: '용암 레이드 티켓', gold: 10000, mats: { '가죽': 3, '다이아몬드': 1, '마그마 코어': 1 } },
   { out: '겨울 여왕 레이드 티켓', gold: 100000, mats: { '털가죽': 15, '늑대 이빨': 22, '조화석': 1, '프로스티 정수': 10 } },
@@ -339,7 +339,7 @@ export const CONSUMABLES = {
   // 루나아크 조합소 (가지고만 있으면 계속 쓸 수 있음)
   tpBook:      { name: '텔레포트 기록서', use: true, hide: true, desc: '지금 자리를 텔레포트 위치로 기록 (망각화·아틀란티스 관문에선 못 함)' },
   tpBookPlus:  { name: '텔레포트 기록서+', use: true, hide: true, desc: '어느 곳에서나 기록할 수 있습니다' },
-  tp:          { name: '텔레포트', use: true, hide: true, desc: '마나 50을 써서 기록한 자리로 이동 (대기 60초)' },
+  tp:          { name: '텔레포터', use: true, hide: true, desc: '마나 50을 써서 기록한 자리로 이동 (대기 60초)' },
   mpStore:     { name: '마나 스토리지', hide: true, desc: '마나가 가득하면 넘치는 마나를 저장 (최대 50K), 모자라면 꺼내서 채움' },
   mpStorePlus: { name: '[+]마나 스토리지', hide: true, desc: '마나가 가득하면 넘치는 마나를 저장 (최대 50M), 모자라면 꺼내서 채움' },
   spaceTp:     { name: '간이 공간 텔레포터', use: true, hide: true, desc: '1차원이라면 2차원으로, 2차원이면 1차원으로 텔레포트' },
@@ -505,9 +505,9 @@ export const MONSTERS = {
   abyssHeart:   { name: '심연의 심장', look: 'ore', color: '#5a0a3a', glow: '#ff3a8a', hpFix: 1020000000, atk: 0, def: 1.4, speed: 0, size: 1.3, still: true, ore: true, noExp: true,
                   drops: [['조화석', 100, 1, 3], ['심연 티끌', 22.5, 1, 1], ['심연석', 1.25, 1, 1], ['심연의 정수', 0.065, 1, 1]] },
   // ---------- 월드 보스 (위키): 2시간마다 루나아크 회관. 방어력 「메탈」 = 한 번 때리면 1씩 ----------
-  voidRover:    { name: '[공허의 방랑자] 보이드로버', look: 'voidWalker', color: '#2a1a4a', glow: '#9a5aff', hpFix: 3330, atk: 2.6, def: 0, speed: 2.4, size: 1.3, boss: true, metal: true, exp: 20,
+  voidRover:    { name: '[공허의 방랑자] 보이드로버', look: 'voidWalker', color: '#2a1a4a', glow: '#9a5aff', hpFix: 333, atk: 2.6, def: 0, speed: 2.4, size: 1.3, boss: true, metal: true, exp: 20,
                   drops: [['마나석', 100, 1, 3], ['알 수 없는 지도', 50, 1, 1], ['1관문 열쇠', 5, 1, 1], ['2관문 열쇠', 1, 1, 1], ['회월핵', 0.45, 1, 1], ['3관문 열쇠', 0.1, 1, 1], ['마력 핵', 0.1, 1, 1]] },
-  voidRunner:   { name: '[공허의 추방자] 보이드러너', look: 'voidWalker', color: '#4a0a1a', glow: '#ff3a5a', hpFix: 9990, atk: 2.8, def: 0, speed: 2.8, size: 1.4, boss: true, metal: true, exp: 24,
+  voidRunner:   { name: '[공허의 추방자] 보이드러너', look: 'voidWalker', color: '#4a0a1a', glow: '#ff3a5a', hpFix: 999, atk: 2.8, def: 0, speed: 2.8, size: 1.4, boss: true, metal: true, exp: 24,
                   drops: [['알 수 없는 지도', 100, 1, 1], ['화염구', 100, 1, 1], ['조화석', 100, 1, 3], ['공간 티끌', 100, 1, 1], ['마력 핵', 10, 1, 1], ['회월핵', 1.5, 1, 1], ['공허의 보물상자', 1, 1, 1]] },
   // ---------- 망각화 (위키) ----------
   unknownFloor: { name: '알 수 없는 바닥', look: 'floorSlab', color: '#3a2a4a', glow: '#9a5aff', hpFix: 750000000, atk: 0, def: 0, speed: 0, size: 1.6, still: true, boss: true, noExp: true, drops: [] },

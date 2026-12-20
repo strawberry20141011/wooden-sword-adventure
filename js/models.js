@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { WEAPONS, WEAPON_TYPES } from './data.js';
 import { buildSword, disposeSword } from './swords.js';
 
-const BOX = new THREE.BoxGeometry(1, 1, 1);
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+// 모서리를 살짝 둥글게 깎은 상자 (빛이 모서리에 맺혀서 덜 밋밋함)
+const BOX = new RoundedBoxGeometry(1, 1, 1, 2, 0.07);
 const CONE4 = new THREE.ConeGeometry(0.5, 1, 4);
 
 class Model {

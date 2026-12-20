@@ -203,7 +203,8 @@ function buildSea() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   const n = new Float32Array(p.length); for (let k = 1; k < n.length; k += 3) n[k] = 1;
   g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-  const sea = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#3a8ad0', emissive: new THREE.Color('#0a2a4a') }));
+  const seaMat = new THREE.MeshLambertMaterial({ color: '#2f7fc8', emissive: new THREE.Color('#0a2a4a') }); seaMat.userData.water = true;
+  const sea = new THREE.Mesh(g, seaMat);
   group.add(sea);
 }
 

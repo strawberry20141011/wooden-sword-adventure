@@ -10,6 +10,9 @@ const BOX = new THREE.BoxGeometry(1, 1, 1); BOX.userData.shared = true;
 const CONE4 = new THREE.ConeGeometry(0.5, 1, 4); CONE4.userData.shared = true;
 const CONE7 = new THREE.ConeGeometry(0.5, 1, 7); CONE7.userData.shared = true;
 const ROCK = new THREE.DodecahedronGeometry(0.5, 0); ROCK.userData.shared = true;
+// 나무 잎 덩어리 (각진 공 모양, 면마다 빛이 달라 입체감) · 둥근 줄기
+export const BLOB = new THREE.IcosahedronGeometry(0.5, 1); BLOB.userData.shared = true; BLOB.userData.flat = true;
+export const TRUNK = new THREE.CylinderGeometry(0.36, 0.5, 1, 7); TRUNK.userData.shared = true;
 const lam = (color, emissive) => {
   const m = new THREE.MeshLambertMaterial({ color });
   if (emissive) m.emissive = new THREE.Color(emissive);
@@ -19,14 +22,16 @@ const lam = (color, emissive) => {
 // ---------- 새 장애물 모양: [모양, 색, 위치, 크기, 빛] ----------
 export const DECOR_PARTS = {
   maple: [
-    [BOX, '#5a3a22', [0, 0.45, 0], [0.22, 0.9, 0.22]],
-    [BOX, '#d8521e', [0, 1.2, 0], [1.0, 0.7, 1.0]],
-    [BOX, '#f08a2a', [0.1, 1.7, -0.05], [0.66, 0.4, 0.66]],
+    [TRUNK, '#5a3a22', [0, 0.45, 0], [0.24, 0.9, 0.24]],
+    [BLOB, '#c8481a', [0, 1.2, 0], [1.15, 0.9, 1.15]],
+    [BLOB, '#e0662a', [0.22, 1.5, 0.12], [0.78, 0.7, 0.78]],
+    [BLOB, '#f59a36', [-0.18, 1.72, -0.14], [0.58, 0.52, 0.58]],
   ],
   cherry: [
-    [BOX, '#4a3020', [0, 0.45, 0], [0.22, 0.9, 0.22]],
-    [BOX, '#f2a6c4', [0, 1.2, 0], [1.05, 0.7, 1.05]],
-    [BOX, '#ffd0e0', [-0.08, 1.7, 0.06], [0.66, 0.4, 0.66]],
+    [TRUNK, '#4a3020', [0, 0.45, 0], [0.24, 0.9, 0.24]],
+    [BLOB, '#e89ab8', [0, 1.2, 0], [1.2, 0.9, 1.2]],
+    [BLOB, '#f4b2cc', [-0.22, 1.5, 0.14], [0.8, 0.7, 0.8]],
+    [BLOB, '#ffd6e4', [0.16, 1.74, -0.12], [0.6, 0.52, 0.6]],
   ],
   tent: [
     [CONE4, '#9a7a4a', [0, 0.6, 0], [1.1, 1.2, 1.1]],

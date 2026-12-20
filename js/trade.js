@@ -61,7 +61,7 @@ const CATS = [
 export const TRADE = CATS.flatMap(([cat, , icon, rows]) => rows.map(([name, g, n = 1, note = '', link = '']) => ({ name, g, n, note, link, cat, icon })));
 // 게임에 생긴 2세계 아이템 (이름이 같은 것 + 거래소 줄임말)
 const MORE_LINK = {
-  '회월핵': 'm:회월핵', '용력석': 'm:용력석', '오웬의 집합체': 'm:오웬의 집합체', '심연의 정수': 'm:심연의 정수', '마력 핵': 'm:마력 핵', '붉은 갑각': 'm:붉은 갑각',
+  '황망': 'i:goldSoup', '회월핵': 'm:회월핵', '용력석': 'm:용력석', '오웬의 집합체': 'm:오웬의 집합체', '심연의 정수': 'm:심연의 정수', '마력 핵': 'm:마력 핵', '붉은 갑각': 'm:붉은 갑각',
   '분홍 껍질': 'm:분홍 껍질', '파랑 껍질': 'm:파랑 껍질', '공간 티끌': 'm:공간 티끌', '심연 티끌': 'm:심연 티끌', '1관문 열쇠': 'm:1관문 열쇠', '2관문 열쇠': 'm:2관문 열쇠',
   '3관문 열쇠': 'm:3관문 열쇠', '바닷물': 'm:바닷물', '망각석': 'm:망각석', '정련된 망각석': 'm:정련된 망각석', '기억의 파편': 'm:기억의 파편', '용정': 'm:용정',
   '포세이돈의 축복 (악세)': 'a:포세이돈의 축복', '브라키온 집게': 'm:브라키온의 파손된 집게', '빙활': 'm:부서진 빙활', '찬조껌': 'm:찬란한 조개 껍질',
@@ -87,6 +87,7 @@ function have(e) {
   if (k === 'm') return p.mats[v] || 0;
   if (k === 'w') return p.bag.filter(it => it.kind === 'weapon' && it.tier === +v && !it.plus).length;
   if (k === 's') return p.books[v] || 0;
+  if (k === 'i') return p.items[v] || 0;
   if (k === 'a') { const t = accTier(e); return p.bag.filter(it => it.kind === 'acc' && it.tier === t && !it.plus).length; }
   return p.tradeBag[e.name] || 0;
 }
@@ -95,6 +96,7 @@ function give(e, cnt) {
   if (k === 'm') p.mats[v] = (p.mats[v] || 0) + cnt;
   else if (k === 'w') for (let i = 0; i < cnt; i++) p.bag.push(makeWeapon(+v, rollQuality()));
   else if (k === 's') p.books[v] = (p.books[v] || 0) + cnt;
+  else if (k === 'i') p.items[v] = (p.items[v] || 0) + cnt;
   else if (k === 'a') { const minQ = +e.link.split(':')[2] || 0; for (let i = 0; i < cnt; i++) p.bag.push(makeAcc(accTier(e), Math.max(minQ, rollQuality()))); }
   else p.tradeBag[e.name] = (p.tradeBag[e.name] || 0) + cnt;
 }
@@ -103,6 +105,7 @@ function take(e, cnt) {
   if (k === 'm') p.mats[v] -= cnt;
   else if (k === 'w') for (let i = 0; i < cnt; i++) { const j = p.bag.findIndex(it => it.kind === 'weapon' && it.tier === +v && !it.plus); p.bag.splice(j, 1); }
   else if (k === 's') p.books[v] -= cnt;
+  else if (k === 'i') p.items[v] -= cnt;
   else if (k === 'a') for (let i = 0; i < cnt; i++) { const t = accTier(e), j = p.bag.findIndex(it => it.kind === 'acc' && it.tier === t && !it.plus); p.bag.splice(j, 1); }
   else { p.tradeBag[e.name] -= cnt; if (!p.tradeBag[e.name]) delete p.tradeBag[e.name]; }
 }
@@ -118,12 +121,13 @@ export function claimTradeBag() {
   }
   for (const k in p.tradeBag) { const c = p.tradeBag[k]; if (c > 0) { if (!MATERIALS[k]) MATERIALS[k] = { sell: null, buy: null, icon: '📦' }; p.mats[k] = (p.mats[k] || 0) + c; n += c; } }
   p.tradeBag = {};
+  if (p.mats['황망'] > 0) { p.items.goldSoup = (p.items.goldSoup || 0) + p.mats['황망']; n += p.mats['황망']; delete p.mats['황망']; } // 예전에 재료로 받은 황망 → 진짜 황금 망각의 스프
   const OLD = { '프론': 27, '용화도': 26, '급사의 파훼': 25, '망각의 집행자': 28, '부서진 빙하': 29, '얼음창': 30, '혹한의 대검': 31 };
   for (const k in OLD) if (p.mats[k] > 0) { for (let i = 0; i < p.mats[k]; i++) p.bag.push(makeWeapon(OLD[k], rollQuality())); n += p.mats[k]; delete p.mats[k]; delete MATERIALS[k]; }
   if (n) notify(`📦 보관함에 있던 물건 ${n}개를 가방으로 옮겼어요`, '#ffe9a0');
   return n;
 }
-const where = (e) => e.link[0] === 'm' ? '재료' : e.link[0] === 'w' ? '가방 무기' : e.link[0] === 'a' ? '가방 장신구' : e.link[0] === 's' ? (SKILLS[e.link.slice(2)]?.locked ? '스킬북 (2세계)' : '스킬북') : '보관함';
+const where = (e) => e.link[0] === 'i' ? '가방 아이템' : e.link[0] === 'm' ? '재료' : e.link[0] === 'w' ? '가방 무기' : e.link[0] === 'a' ? '가방 장신구' : e.link[0] === 's' ? (SKILLS[e.link.slice(2)]?.locked ? '스킬북 (2세계)' : '스킬북') : '보관함';
 const priceText = (e) => e.n === 1 ? `강방 ${fmt(e.g)}개` : `${fmt(e.n)}개 = 강방 ${fmt(e.g)}개`;
 // 팔 때는 10% 싸게 (1강방이 안 되는 끝수는 「잔돈」으로 모아 둠)
 export const SELL_RATE = 0.9;
