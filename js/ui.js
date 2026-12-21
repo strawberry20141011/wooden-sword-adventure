@@ -23,6 +23,7 @@ import { recLevel, AREAS } from './maps.js';
 import { save } from './save.js';
 import { goArea } from './world.js';
 import { CRAFTS2, RELICS, RELIC_SLOTS, hasRelic } from './data.js';
+import { SLOT_ITEMS, hasSlotItem, itemSlots, setItemSlot } from './luna.js';
 import { useHoewol, canCraft2, craft2, useLunaItem, canMakeRelic, makeRelic, setRelic, clearRelic, sellMul } from './luna.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,7 +47,7 @@ function bagCells(attr) {
 function bagTabs() {
   const p = G.player;
   const n = { weapon: p.bag.filter(i => i.kind === 'weapon').length, acc: p.bag.filter(i => i.kind === 'acc').length,
-    loot: Object.values(p.mats).filter(v => v > 0).length, item: Object.values(p.items).reduce((a, v) => a + (v || 0), 0) };
+    loot: Object.values(p.mats).filter(v => v > 0).length + (p.items.protect > 0 ? 1 : 0), item: Object.entries(p.items).reduce((a, [k, v]) => a + (k === 'protect' ? 0 : v || 0), 0) };
   const b = (t, name) => `<button class="sm${UI.bagTab === t ? ' on' : ''}" data-act="bagTab" data-t="${t}">${name} <small>${n[t]}</small></button>`;
   return `<div class="tabs">${b('weapon', '⚔️ 검')}${b('acc', '💍 장신구')}${b('loot', '🪨 전리품')}${b('item', '🧪 아이템')}</div>`;
 }
@@ -72,12 +73,11 @@ G.hooks.notify = (msg, color) => {
 const HOT = [
   { key: 'Q', kind: 'dash' },
   { key: 'E', kind: 'skill', i: 0 }, { key: 'R', kind: 'skill', i: 1 }, { key: 'T', kind: 'skill', i: 2 },
-  { key: '1', kind: 'item', id: 'hp' }, { key: '2', kind: 'item', id: 'mp' },
-  { key: '3', kind: 'luna', id: 'tpBook' }, { key: '4', kind: 'luna', id: 'tp' },
+  { key: '1', kind: 'islot', i: 0 }, { key: '2', kind: 'islot', i: 1 }, { key: '3', kind: 'islot', i: 2 },
 ];
 export function buildHotbar() {
   $('hotbar').innerHTML = HOT.map((h, i) =>
-    `<div class="hk${h.kind === 'item' || h.kind === 'luna' ? ' item' : ''}" id="hk${i}"><span class="key">${h.key}</span><span class="ic"></span><span class="nm"></span><span class="cnt"></span><div class="cd"></div></div>`).join('');
+    `<div class="hk${h.kind === 'islot' ? ' item' : ''}" id="hk${i}"><span class="key">${h.key}</span><span class="ic"></span><span class="nm"></span><span class="cnt"></span><div class="cd"></div></div>`).join('');
 }
 
 let last = {};
@@ -124,16 +124,21 @@ export function updateHud() {
           off = SKILLS[id].mp === 'half' ? p.mp < 2 : p.mp < SKILLS[id].mp;
         }
       } else { name = '빈 칸'; }
-    } else if (h.kind === 'luna') {
-      const id = h.id === 'tpBook' && p.items.tpBookPlus ? 'tpBookPlus' : h.id, n = p.items[id] || 0;
-      icon = h.id === 'tp' ? '🌀' : '📒'; name = CONSUMABLES[id].name; count = String(n); off = !n;
-      if (h.id === 'tp') { k = Math.max(0, (p.tpReady || 0) - G.time) / 60; if (!p.tpMark || p.mp < 50) off = true; }
     } else {
-      const ids = POTION_ORDER[h.id], n = ids.reduce((a, id) => a + (p.items[id] || 0), 0);
-      const use = ids.find(id => p.items[id] > 0);
-      icon = h.id === 'hp' ? '❤️' : '💧'; name = use ? CONSUMABLES[use].name : (h.id === 'hp' ? '체력 포션' : '마나 포션');
-      count = String(n); off = !n;
-      k = Math.max(0, p.potCd) / 0.8;
+      const id = itemSlots(p)[h.i];
+      if (!id) { name = '빈 칸'; off = true; }
+      else if (id === 'hp' || id === 'mp') {
+        const ids = POTION_ORDER[id], n = ids.reduce((a, x) => a + (p.items[x] || 0), 0);
+        const use = ids.find(x => p.items[x] > 0);
+        icon = SLOT_ITEMS[id].icon; name = use ? CONSUMABLES[use].name : SLOT_ITEMS[id].name;
+        count = String(n); off = !n;
+        k = Math.max(0, p.potCd) / 0.8;
+      } else {
+        icon = SLOT_ITEMS[id].icon; name = id === 'tpBook' && p.items.tpBookPlus ? '텔레포트 기록서+' : SLOT_ITEMS[id].name;
+        off = !hasSlotItem(id, p);
+        if (id === 'tp') { k = Math.max(0, (p.tpReady || 0) - G.time) / 60; if (!p.tpMark || p.mp < 50) off = true; }
+        if (id === 'mpStore') { count = Math.floor(p.mpStore || 0) >= 1000 ? Math.floor((p.mpStore || 0) / 1000) + 'K' : String(Math.floor(p.mpStore || 0)); }
+      }
     }
     setText(ic, icon); setText(nm, name); setText(cnt, count);
     cd.style.height = (Math.min(1, k) * 100) + '%';
@@ -398,8 +403,9 @@ export function hideTip() { $('tip').classList.add('hidden'); }
 function matsHtml(withSell) {
   const p = G.player;
   const have = Object.keys(MATERIALS).filter(k => p.mats[k] > 0);
-  if (!have.length) return '<div class="dim">재료가 없어요. 몬스터를 잡으면 떨어뜨려요.</div>';
-  return '<div class="mats">' + have.map(k => {
+  const prot = p.items.protect > 0 ? `<div class="mat" title="${esc(CONSUMABLES.protect.desc)}">🔰 강화 하락 방지권(강방) <b>${p.items.protect.toLocaleString()}</b></div>` : '';
+  if (!have.length && !prot) return '<div class="dim">재료가 없어요. 몬스터를 잡으면 떨어뜨려요.</div>';
+  return '<div class="mats">' + prot + have.map(k => {
     const M = MATERIALS[k];
     const sell = withSell && M.sell != null
       ? `<button class="sm" data-act="sellMat" data-k="${esc(k)}" data-n="1">1개 ${M.sell.toLocaleString()} G</button><button class="sm" data-act="sellMat" data-k="${esc(k)}" data-n="all">모두</button>` : '';
@@ -413,7 +419,10 @@ function bagHtml() {
   const eq = `<div class="eqrow"><span class="eql">검</span>${cell(p.equip.weapon, 'data-eq="weapon"')}</div>`
     + p.acc.map((a, k) => `<div class="eqrow"><span class="eql">장신구 ${k + 1}</span>${cell(a, `data-acc="${k}"`)}</div>`).join('');
   const grid = bagCells('data-bag');
-  const cons = Object.keys(CONSUMABLES).filter(k => !CONSUMABLES[k].hide || p.items[k]).map(k =>
+  const sl = itemSlots(p);
+  const slotRows = sl.map((cur, i) => `<div class="islot"><b>${i + 1}번 칸</b> ${Object.entries(SLOT_ITEMS).map(([k, S]) =>
+    `<button class="sm${cur === k ? ' on' : ''}" data-act="islot" data-i="${i}" data-k="${k}" ${hasSlotItem(k, p) ? '' : 'disabled title="아직 없어요"'}>${S.icon} ${S.name}</button>`).join('')}<button class="sm" data-act="islot" data-i="${i}" data-k="">비우기</button></div>`).join('');
+  const cons = Object.keys(CONSUMABLES).filter(k => k !== 'protect' && (!CONSUMABLES[k].hide || p.items[k])).map(k =>
     `<div class="cons" title="${esc(CONSUMABLES[k].desc)}">${CONS_ICON[k]} ${CONSUMABLES[k].name} <b>${p.items[k] || 0}</b>${k === 'soup' && p.items.soup ? ' <button class="sm" data-act="soup">먹기</button>' : ''}${CONSUMABLES[k].use && p.items[k] ? ` <button class="sm" data-act="useLuna" data-k="${k}">쓰기</button>` : ''}${k.startsWith('mpStore') ? ` <small>저장 ${Math.floor(p.mpStore || 0).toLocaleString()}</small>` : ''}${k === 'tp' && p.tpMark ? ` <small>→ ${esc(AREAS[p.tpMark.area]?.name || '')}</small>` : ''}</div>`).join('');
   return head('가방 · 장비 (I)') + `
   <div class="bagwrap">
@@ -424,7 +433,7 @@ function bagHtml() {
     <div class="bagcol">
       ${bagTabs()}
       ${UI.bagTab === 'weapon' || UI.bagTab === 'acc' ? `<div class="sub">${UI.bagTab === 'acc' ? '장신구' : '검'} ${bagTools()}</div><div class="grid bag">${grid}</div>` : ''}
-      ${UI.bagTab === 'item' ? `<div class="sub">포션 · 아이템 (포션은 대장장이 조합에서 만들어요)</div><div class="consrow">${cons}</div>` : ''}
+      ${UI.bagTab === 'item' ? `<div class="sub">아이템 칸 — 1 · 2 · 3 키로 써요 (칸마다 하나씩, 마나 저장고는 끼워야 마나를 저장해요)</div>${slotRows}<div class="sub">포션 · 아이템 (포션은 대장장이 조합에서 만들어요)</div><div class="consrow">${cons}</div>` : ''}
       ${UI.bagTab === 'loot' ? `<div class="sub">전리품 — 대장장이에서 검을 만들 때 써요</div>${matsHtml(false)}` : ''}
     </div>
   </div>`;
@@ -857,7 +866,7 @@ function guideHtml() {
       · 사막에서 <b>왼쪽</b> 길은 <b>파라밤 빙하(40~45)</b> → <b>빙하의 일각지대(45~50)</b> → <b>겨울성 1·2·3관문(50~55)</b></p>
     <p>⛺ 무사관·파라밤 빙하·겨울성에는 <b>스폰 설정</b> 자리가 있어요. 가까이 가서 <b>F</b>를 누르면 쓰러졌을 때 거기서 다시 시작해요.</p>
     <p>💍 몬스터가 가끔 <b>장신구</b>를 떨어뜨려요. 가방에서 눌러 끼우면 체력·방어력이 올라요. <b>최대 3개</b>까지 낄 수 있어요.</p>
-    <p>⚔️ <b>마우스 왼쪽 클릭</b>으로 공격, <b>Q</b>로 대쉬해서 피하세요 (마나 2). <b>스페이스</b>로 점프해서 턱을 오를 수 있어요. <b>E·R·T</b>는 기술, <b>1·2</b>는 체력·마나 포션이에요 (대장장이 조합에서 만들어요).</p>
+    <p>⚔️ <b>마우스 왼쪽 클릭</b>으로 공격, <b>Q</b>로 대쉬해서 피하세요 (마나 2). <b>스페이스</b>로 점프해서 턱을 오를 수 있어요. <b>E·R·T</b>는 기술, <b>1·2·3</b>은 아이템 칸이에요 (가방 → 아이템에서 체력·마나 포션, 텔레포터, 텔레포트 기록서, 마나 저장고 중 골라 끼워요).</p>
     <p>🎁 몬스터는 <b>재료</b>를 떨어뜨려요. 검은 떨어지지 않고, 대장장이에게 <b>재료와 골드</b>를 내고 <b>만들어야</b> 해요. 검은 20가지가 있어요.</p>
     <p>🔨 대장장이에게 <b>골드</b>를 주면 검을 강화할 수 있어요. 단계가 오를수록 성공 확률이 줄고, 실패하면 1칸 떨어지니 <b>강화 하락 방지권</b>을 챙기세요. 최고 단계는 없어요.</p>
     <p>📖 <b>B</b>를 누르면 몬스터 도감, <b>K</b>를 누르면 기술 도감이 열려요. 사냥터에 들어가면 <b>권장 레벨</b>이 떠요. 내 레벨이 그보다 낮으면 잡아도 경험치·골드·아이템이 안 나오고, 몬스터 이름이 빨갛게 보여요.</p>
@@ -926,6 +935,7 @@ export function bindWindow(onTitle) {
     else if (act === 'unslot') clearSlot(t.dataset.type, +t.dataset.i);
     else if (act === 'soup') { useConsumable('soup'); }
     else if (act === 'hoewol') { useHoewol(); }
+    else if (act === 'islot') { setItemSlot(+t.dataset.i, t.dataset.k || null); save(); }
     else if (act === 'sellMat') {
       const k = t.dataset.k, M = MATERIALS[k];
       const n = t.dataset.n === 'all' ? (p.mats[k] || 0) : Math.min(1, p.mats[k] || 0);

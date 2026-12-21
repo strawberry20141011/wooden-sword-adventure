@@ -17,9 +17,10 @@ import { netTick, netLeave } from './net.js';
 import { joinChat, leaveChat, openChat } from './chat.js';
 import { ON, initOnline, signIn, signUp, signOut, flushCloud, deleteAccount } from './online.js';
 import { claimTradeBag } from './trade.js';
-import { useLunaItem } from './luna.js';
+import { useSlotItem } from './luna.js';
 import { updateRaid, raidMpMul, raidOnDeath, raidOnStart } from './raid.js';
 
+G.hooks.usePotion = (k) => useConsumable(k); // 아이템 칸의 포션
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 let running = false;
@@ -118,10 +119,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'e') useSkill(0);
   else if (k === 'r') useSkill(1);
   else if (k === 't') useSkill(2);
-  else if (k === '1') useConsumable('hp');
-  else if (k === '2') useConsumable('mp');
-  else if (k === '3') useLunaItem(G.player.items.tpBookPlus ? 'tpBookPlus' : 'tpBook');
-  else if (k === '4') useLunaItem('tp');
+  else if (k === '1' || k === '2' || k === '3') useSlotItem(+k - 1); // 아이템 칸 (가방 → 아이템에서 고르기)
   else if (k === 'f') {
     const n = nearNpc(); if (n) { if (n.id === 'paradiseNpc' && G.hooks.paradiseTalk && G.hooks.paradiseTalk()) return; if (n.id === 'palaceAltar') { G.hooks.palaceAltar(); return; } if (n.id === 'hwGrail') { G.hooks.hwGrail(); return; } if (n.id === 'smMemory') { G.hooks.oldMemory(); return; } if (n.id === 'smEnter' || n.id === 'smExit') { G.hooks.sakuraGo(n.id === 'smEnter'); return; } if (n.talk) { notify(`💬 ${n.name}: 「${n.talk}」`, '#ffd8e8'); return; } if (n.useItem || n.sellSkill) { npcUse(n); return; } UI.npcName = n.name; openWin(n.id); return; }
     // 스폰 설정 자리

@@ -70,6 +70,43 @@ export function useLunaItem(key) {
   }
 }
 
+// ---------- 아이템 칸 1·2·3 (칸마다 하나씩 골라 끼움) ----------
+export const SLOT_ITEMS = {
+  hp:      { name: '체력 포션', icon: '❤️' },
+  mp:      { name: '마나 포션', icon: '💧' },
+  tp:      { name: '텔레포터', icon: '🌀', need: ['tp'] },
+  tpBook:  { name: '텔레포트 기록서', icon: '📒', need: ['tpBook', 'tpBookPlus'] },
+  mpStore: { name: '마나 저장고', icon: '🔋', need: ['mpStore', 'mpStorePlus'] },
+};
+export const hasSlotItem = (k, p = G.player) => !SLOT_ITEMS[k]?.need || SLOT_ITEMS[k].need.some(n => p.items[n] > 0);
+export function itemSlots(p = G.player) {
+  if (!Array.isArray(p.itemSlots)) p.itemSlots = ['hp', 'mp', p.items.tp ? 'tp' : null];
+  while (p.itemSlots.length < 3) p.itemSlots.push(null);
+  return p.itemSlots;
+}
+// 칸 i에 k를 끼움 (다른 칸에 같은 것이 있으면 거기서 뺌) · k = null 이면 비움
+export function setItemSlot(i, k) {
+  const s = itemSlots();
+  if (k && (!SLOT_ITEMS[k] || !hasSlotItem(k))) return;
+  for (let j = 0; j < s.length; j++) if (k && s[j] === k) s[j] = null;
+  s[i] = k || null;
+}
+const slotOn = (k) => itemSlots().includes(k);
+export function useSlotItem(i) {
+  const p = G.player, k = itemSlots()[i];
+  if (!k || p.dead) return;
+  if (k === 'hp' || k === 'mp') { G.hooks.usePotion(k); return; }
+  if (!hasSlotItem(k)) { notify(`${SLOT_ITEMS[k].name}이(가) 없어요`, '#ff9a9a'); return; }
+  if (k === 'tp') useLunaItem('tp');
+  else if (k === 'tpBook') useLunaItem(p.items.tpBookPlus ? 'tpBookPlus' : 'tpBook');
+  else if (k === 'mpStore') { // 저장한 마나를 바로 꺼내 채움
+    const v = Math.min(p.mpStore || 0, p.maxMp - p.mp);
+    if (v <= 0) { notify(p.mp >= p.maxMp ? '마나가 이미 가득해요' : '마나 저장고가 비어 있어요', '#9fd0ff'); return; }
+    p.mp += v; p.mpStore -= v;
+    notify(`🔋 저장한 마나 ${Math.floor(v).toLocaleString()} 을(를) 꺼냈어요`, '#9fd0ff');
+  }
+}
+
 // 회월핵 쓰기 (위키: 흡풍월참이 있는 상태에서 회월핵 → 회천월극)
 export function useHoewol() {
   const p = G.player;
@@ -85,7 +122,7 @@ let storeT = 1;
 export function updateLuna(dt) {
   const p = G.player;
   const cap = p.items.mpStorePlus ? 5e7 : p.items.mpStore ? 5e4 : 0;
-  if (!cap || p.dead) return;
+  if (!cap || p.dead || !slotOn('mpStore')) return; // 마나 저장고는 아이템 칸에 끼워야 저장·꺼냄
   storeT -= dt;
   if (storeT > 0) return;
   storeT = 1;
