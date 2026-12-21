@@ -441,6 +441,8 @@ if (ON.enabled) {
 function ownerGrant(p) {
   if (p.ownerGrant1) return;
   p.ownerGrant1 = true;
+  const w = p.equip.weapon;
+  if (p.lv >= 130 && p.core && p.core.lv >= 50 && w && WEAPONS[w.tier] && WEAPONS[w.tier].max >= 1100 && w.q >= 100 && w.plus >= 35) { save(); return; } // 이미 받은 계정 (예전엔 받은 표시가 저장 안 됐음)
   while (p.lv < 130) { p.lv++; p.points += PLAYER_BASE.pointsPerLevel; }
   p.exp = 0;
   const coreLv = (p.core && p.core.lv) || 0;
