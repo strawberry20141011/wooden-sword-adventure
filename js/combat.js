@@ -123,7 +123,7 @@ export function hitPlayer(raw, src, opt = {}) {
   let dmg = opt.fixed ? raw : raw * COMBAT.defK / (COMBAT.defK + p.def); // fixed: 방어력 무시 (일섬 빈사)
   dmg = Math.max(1, Math.round(dmg));
   p.hp -= dmg;
-  onPlayerHurt(dmg, opt);
+  onPlayerHurt(dmg, opt, src);
   p.hurt = 0.2;
   if (src && G.hooks.onHurt) G.hooks.onHurt(src);
   addText(p.x, p.y - 1.1, dmg, '#ff5a5a');

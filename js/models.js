@@ -54,38 +54,103 @@ class Model {
     const s = moving ? Math.sin(t * speed) * 0.6 : 0;
     this.legs.forEach((l, i) => { l.rotation.z = i % 2 ? s : -s; });
     for (const w of this.wings) w.g.rotation.x = Math.sin(t * 16) * 0.7 * w.side;
+    if (this.cape) this.cape.rotation.z = moving ? -0.25 - Math.abs(Math.sin(t * speed)) * 0.12 : -0.06 - Math.sin(t * 2) * 0.03;
+    if (this.armL && this.isPlayer) this.armL.rotation.z = moving ? Math.sin(t * speed) * 0.5 : 0;
   }
   dispose() {
     for (const m of this.mats) m.dispose();
   }
 }
 
-// ---------------- 주인공 ----------------
+// ---------------- 주인공 (둥근 몸: 공·알약·원통 모양) ----------------
+const SPH = new THREE.SphereGeometry(0.5, 24, 16);
+const CAP = new THREE.CapsuleGeometry(0.5, 1, 6, 14);                          // 세로 알약 (높이 2)
+const CAPX = new THREE.CapsuleGeometry(0.5, 1, 6, 14).rotateZ(Math.PI / 2);    // 가로 알약 (길이 2, x 방향)
+const PCYL = (top, bot) => new THREE.CylinderGeometry(top, bot, 1, 20);
+const TORSO = PCYL(0.46, 0.54), SKIRT = PCYL(0.5, 0.64), BAND = PCYL(0.5, 0.5);
+const CAPE_G = new THREE.CylinderGeometry(0.17, 0.25, 0.46, 18, 1, true, Math.PI + 0.25, Math.PI - 0.5);
+function part(M, parent, geo, sx, sy, sz, x, y, z, color, o = {}) {
+  const mat = new THREE.MeshLambertMaterial({ color, side: o.side || THREE.FrontSide });
+  if (o.emis) mat.emissive = new THREE.Color(o.emis);
+  mat.userData.baseEmissive = mat.emissive.clone();
+  const m = new THREE.Mesh(geo, mat);
+  m.scale.set(sx, sy, sz); m.position.set(x, y, z);
+  m.castShadow = true;
+  parent.add(m); M.mats.push(mat);
+  return m;
+}
+const sph = (M, p, sx, sy, sz, x, y, z, c, o) => part(M, p, SPH, sx, sy, sz, x, y, z, c, o);
+// 두 점을 잇는 알약 (팔)
+function limb(M, parent, a, b, r, color) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+  const m = part(M, parent, CAPX, len / 2, r * 2, r * 2, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, color);
+  m.rotation.order = 'YZX';
+  m.rotation.y = -Math.atan2(dz, dx);
+  m.rotation.z = Math.atan2(dy, Math.hypot(dx, dz));
+  return m;
+}
 export function makePlayer() {
   const M = new Model();
   M.isPlayer = true;
-  M.leg(0.13, 0.3, 0.13, 0, 0.09, '#4a3020');
-  M.leg(0.13, 0.3, 0.13, 0, -0.09, '#4a3020');
-  M.torso = M.box(M.body, 0.26, 0.34, 0.38, 0, 0.47, 0, '#3a6fb0');
-  M.box(M.body, 0.27, 0.05, 0.39, 0, 0.33, 0, '#5a3a1e');
-  M.armL = M.box(M.body, 0.12, 0.3, 0.12, 0.02, 0.48, -0.25, '#3a6fb0');
-  M.box(M.body, 0.3, 0.3, 0.3, 0, 0.8, 0, '#f1c9a0');
-  M.box(M.body, 0.02, 0.06, 0.05, 0.155, 0.83, 0.07, '#222');
-  M.box(M.body, 0.02, 0.06, 0.05, 0.155, 0.83, -0.07, '#222');
-  M.hair = [
-    M.box(M.body, 0.32, 0.09, 0.32, -0.01, 0.97, 0, '#5a3a22'),
-    M.box(M.body, 0.07, 0.22, 0.32, -0.13, 0.86, 0, '#5a3a22'),
-  ];
+  const SKIN = '#f8d6b6', TUNIC = '#3a74c4', TUNIC_D = '#2b5896', PANTS = '#3c3650', LEATHER = '#6e4829', LEATHER_D = '#4a2e1a', GOLD = '#f0cc60', HAIR = '#5c3a22', HAIR_L = '#74492a', CAPE = '#cc3440', CAPE_D = '#9a2430';
+  // 다리: 바지(알약) + 둥근 부츠
+  for (const z of [0.08, -0.08]) {
+    const g = new THREE.Group(); g.position.set(0, 0.32, z); M.body.add(g); M.legs.push(g);
+    part(M, g, CAP, 0.11, 0.095, 0.11, 0, -0.12, 0, PANTS);
+    part(M, g, BAND, 0.13, 0.04, 0.13, 0, -0.19, 0, '#8a6038');          // 부츠 테두리
+    sph(M, g, 0.13, 0.15, 0.12, 0.0, -0.24, 0, LEATHER);                   // 부츠 목
+    sph(M, g, 0.19, 0.09, 0.13, 0.03, -0.29, 0, LEATHER_D);               // 부츠 앞코
+  }
+  M.boots = M.legs;
+  // 몸통: 둥근 웃옷 · 아래 자락 · 허리띠 · 옷깃
+  M.torso = part(M, M.body, TORSO, 0.27, 0.27, 0.34, 0, 0.5, 0, TUNIC);
+  part(M, M.body, SKIRT, 0.29, 0.13, 0.36, 0, 0.32, 0, TUNIC_D);
+  part(M, M.body, BAND, 0.3, 0.05, 0.375, 0, 0.39, 0, LEATHER);            // 허리띠
+  sph(M, M.body, 0.035, 0.06, 0.07, 0.145, 0.39, 0, GOLD);                 // 버클
+  part(M, M.body, BAND, 0.2, 0.05, 0.24, 0.01, 0.64, 0, '#f2ece0');        // 흰 옷깃
+  for (const y of [0.5, 0.56]) sph(M, M.body, 0.02, 0.02, 0.02, 0.14, y, 0, GOLD); // 단추
+  for (const z of [0.18, -0.18]) sph(M, M.body, 0.16, 0.1, 0.13, 0, 0.635, z, LEATHER); // 어깨 보호대
+  // 망토: 어깨에서 등 뒤로 둥글게 감싸며 늘어짐 (걸을 때 펄럭임)
+  M.cape = new THREE.Group(); M.cape.position.set(0, 0.66, 0); M.body.add(M.cape);
+  const cp = new THREE.Mesh(CAPE_G, new THREE.MeshLambertMaterial({ color: CAPE, side: THREE.DoubleSide }));
+  cp.material.userData.baseEmissive = cp.material.emissive.clone();
+  cp.position.y = -0.23; cp.castShadow = true; M.cape.add(cp); M.mats.push(cp.material);
+  part(M, M.body, BAND, 0.24, 0.04, 0.32, -0.02, 0.665, 0, CAPE_D);        // 망토 깃
+  // 왼팔: 소매(알약) + 가죽 팔목 + 손
+  M.armL = new THREE.Group(); M.armL.position.set(0, 0.6, -0.225); M.body.add(M.armL);
+  part(M, M.armL, CAP, 0.1, 0.085, 0.1, 0.005, -0.08, 0, TUNIC);
+  part(M, M.armL, BAND, 0.1, 0.045, 0.1, 0.008, -0.19, 0, LEATHER);
+  sph(M, M.armL, 0.095, 0.1, 0.095, 0.012, -0.245, 0, SKIN);
+  // 머리: 공 모양 + 귀
+  sph(M, M.body, 0.36, 0.35, 0.36, 0, 0.83, 0, SKIN);
+  for (const z of [0.175, -0.175]) sph(M, M.body, 0.05, 0.07, 0.04, -0.01, 0.82, z, SKIN);
+  // 눈: 흰자 · 눈동자 · 반짝임 (얼굴에 붙은 납작한 공)
+  for (const z of [0.068, -0.068]) {
+    sph(M, M.body, 0.035, 0.085, 0.06, 0.152, 0.815, z, '#ffffff');
+    sph(M, M.body, 0.03, 0.07, 0.044, 0.162, 0.808, z - Math.sign(z) * 0.004, '#2a2240');
+    sph(M, M.body, 0.02, 0.022, 0.018, 0.177, 0.83, z + 0.01, '#ffffff', { emis: '#888888' });
+    sph(M, M.body, 0.02, 0.028, 0.05, 0.132, 0.77, z * 1.55, '#ff9a90');   // 볼
+  }
+  sph(M, M.body, 0.014, 0.016, 0.04, 0.162, 0.752, 0, '#b0605a');           // 입
+  // 머리카락: 뒤로 덮는 큰 공 + 앞머리 덩어리 + 삐친 머리
+  M.hair = [sph(M, M.body, 0.39, 0.37, 0.4, -0.045, 0.88, 0, HAIR)];
+  for (const [z, y, a] of [[0.115, 0.915, -0.5], [0.045, 0.93, -0.15], [-0.03, 0.93, 0.15], [-0.105, 0.915, 0.5]]) {
+    const b = sph(M, M.body, 0.08, 0.12, 0.085, 0.125, y, z, HAIR_L); b.rotation.x = a; b.rotation.z = -0.35; M.hair.push(b); // 앞머리
+  }
+  for (const z of [0.155, -0.155]) M.hair.push(sph(M, M.body, 0.1, 0.17, 0.07, 0.035, 0.84, z, HAIR)); // 옆머리
+  const tuft = part(M, M.body, new THREE.ConeGeometry(0.5, 1, 10), 0.05, 0.13, 0.05, 0.0, 1.08, 0, HAIR); tuft.rotation.z = -0.5; M.hair.push(tuft);
   M.helm = new THREE.Group();
   M.helmTop = M.box(M.helm, 0.35, 0.15, 0.35, 0, 0.99, 0, '#888');
   M.helmSide = M.box(M.helm, 0.3, 0.16, 0.36, -0.03, 0.88, 0, '#888');
   M.body.add(M.helm);
-  M.boots = M.legs.map(l => M.box(l, 0.16, 0.1, 0.15, 0.02, -0.27, 0, '#4a3020'));
 
-  // 검: 몸과 따로 돌아가게 (모양은 swords.js)
+  // 검: 몸과 따로 돌아가게 (모양은 swords.js). 오른팔도 검과 같이 돌아감
   M.sword = new THREE.Group();
   M.sword.position.set(0, 0.48, 0);
   M.root.add(M.sword);
+  limb(M, M.sword, [0, 0.12, 0.225], [0.1, 0.02, 0.06], 0.05, TUNIC);       // 오른팔 소매
+  part(M, M.sword, BAND, 0.1, 0.045, 0.1, 0.105, 0.01, 0.045, LEATHER).rotation.set(0.3, 0, 1.2);
+  sph(M, M.sword, 0.1, 0.1, 0.1, 0.14, 0, 0, SKIN);                         // 칼을 쥔 손
   M.equipKey = '';
   return M;
 }

@@ -1,12 +1,36 @@
 // 검 20개 모양 (블록으로 만듦)
 // 손잡이 끝이 x = 0, 날 끝이 +x 쪽. 날의 넓은 면은 x–z 평면 (y가 두께)
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { WEAPONS } from './data.js';
 
-const BOX = new THREE.BoxGeometry(1, 1, 1);
+// 손잡이·날밑 조각은 모서리를 살짝 깎은 상자 (빛이 모서리에 맺혀서 덜 밋밋함)
+const BOX = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
+
+// 날: 평평한 판 모양(x = 길이, y = 폭)을 두께만큼 밀어내고 가장자리를 비스듬히 깎음 → 날이 선 것처럼 보임
+// 결과 기하: x = 길이, z = 폭, y = 두께 (가운데가 y = 0)
+function bladeGeo(shape, t, w) {
+  const bev = Math.min(w * 0.3, 0.03);
+  const core = Math.max(0.004, t * 0.35);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: core, bevelEnabled: true, bevelThickness: (t - core) / 2, bevelSize: bev, bevelOffset: -bev, bevelSegments: 1, curveSegments: 10 });
+  g.translate(0, 0, -core / 2);
+  g.rotateX(Math.PI / 2);   // 판의 y → 세계 z(폭), 밀어낸 쪽 → 세계 y(두께)
+  g.computeVertexNormals();
+  return g;
+}
 
 class Kit {
-  constructor(opt) { this.g = new THREE.Group(); this.mats = []; this.parts = []; this.anim = []; this.fog = opt.fog !== false; }
+  constructor(opt) { this.g = new THREE.Group(); this.mats = []; this.geos = []; this.parts = []; this.anim = []; this.fog = opt.fog !== false; }
+  // 직접 만든 기하로 조각 하나
+  mesh(geo, color, emis) {
+    const mat = new THREE.MeshLambertMaterial({ color, fog: this.fog });
+    if (emis) mat.emissive = new THREE.Color(emis);
+    mat.userData.base = mat.emissive.clone();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    this.g.add(m); this.mats.push(mat); this.geos.push(geo);
+    return m;
+  }
   // 상자 하나: 길이(x) · 두께(y) · 폭(z)
   b(w, h, d, x, y, z, color, emis, rot) {
     const mat = new THREE.MeshLambertMaterial({ color, fog: this.fog });
@@ -27,34 +51,56 @@ class Kit {
   }
   pommel(size, color, emis) { return this.b(size, size, size, -size * 0.3, 0, 0, color, emis); }
   guard(x, width, color, thick = 0.05, len = 0.045) { return this.b(len, thick, width, x, 0, 0, color); }
-  // 곧은 날: x0에서 len만큼, 끝은 점점 좁아짐
+  // 곧은 날: x0에서 len만큼, 끝은 매끈하게 좁아짐 (tip: point 뾰족 · round 둥긂 · chisel 비스듬히 잘림)
   blade(x0, len, w, color, o = {}) {
-    const t = o.thick || 0.035, tipL = o.tip === 'chisel' ? w * 0.4 : w * 1.1;
+    const t = o.thick || 0.035, h = w / 2;
+    const tipL = o.tip === 'chisel' ? w * 0.6 : o.tip === 'round' ? w * 0.9 : w * 1.6;
     const body = len - tipL;
-    this.parts.push(this.b(body, t, w, x0 + body / 2, 0, 0, color, o.emis));
-    const steps = 3;
-    for (let i = 0; i < steps; i++) {
-      const k = 1 - (i + 1) / (steps + 1);
-      const ww = o.tip === 'round' ? w * (0.85 - i * 0.2) : w * k;
-      this.parts.push(this.b(tipL / steps, t * 0.95, Math.max(0.012, ww), x0 + body + tipL * (i + 0.5) / steps, 0, o.tip === 'chisel' ? -0 : 0, color, o.emis));
-    }
-    if (o.fuller) this.b(body * 0.85, t + 0.006, w * 0.22, x0 + body * 0.45, 0, 0, o.fuller, o.fullerEmis);
-    if (o.edge) for (const s of [-1, 1]) this.b(body, t + 0.004, 0.012, x0 + body / 2, 0, s * (w / 2 - 0.006), o.edge, o.edgeEmis);
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -h); sh.lineTo(body, -h);
+    if (o.tip === 'round') sh.quadraticCurveTo(len, -h, len, 0), sh.quadraticCurveTo(len, h, body, h);
+    else if (o.tip === 'chisel') sh.lineTo(len, -h * 0.2), sh.lineTo(len - tipL * 0.15, h * 0.25), sh.lineTo(body, h);
+    else sh.quadraticCurveTo(body + tipL * 0.55, -h * 0.9, len, 0), sh.quadraticCurveTo(body + tipL * 0.55, h * 0.9, body, h);
+    sh.lineTo(0, h); sh.lineTo(0, -h);
+    const m = this.mesh(bladeGeo(sh, t, w), color, o.emis);
+    m.position.x = x0;
+    this.parts.push(m);
+    // 가운데 홈 · 날 가장자리 빛줄
+    if (o.fuller) this.b(body * 0.85, t + 0.008, w * 0.2, x0 + body * 0.45, 0, 0, o.fuller, o.fullerEmis);
+    if (o.edge) for (const sd of [-1, 1]) this.b(body * 0.97, t * 0.85, 0.014, x0 + body * 0.485, 0, sd * (h - 0.012), o.edge, o.edgeEmis);
     return x0 + len;
   }
-  // 휜 날 (카타나·단검): 조각을 이어 붙이며 조금씩 꺾음
+  // 휜 날 (카타나·단검): 가운데 줄을 조금씩 꺾으며 매끈한 판으로 만듦, 끝은 날 쪽이 올라가며 뾰족
   curved(x0, len, w, color, curve, o = {}) {
-    const n = 8, seg = len / n, t = o.thick || 0.03;
+    const n = 16, seg = len / n, t = o.thick || 0.03;
+    const pts = [];
     let x = x0, z = 0, a = 0;
-    for (let i = 0; i < n; i++) {
-      const ww = i < n - 2 ? w : w * (n - i) / 3;
-      const cx = x + Math.cos(a) * seg / 2, cz = z + Math.sin(a) * seg / 2;
-      this.parts.push(this.b(seg * 1.08, t, ww, cx, 0, cz, color, o.emis, [0, -a, 0]));
-      if (o.edge) this.b(seg * 1.08, t + 0.004, 0.012, cx - Math.sin(a) * (ww / 2 - 0.006), 0, cz + Math.cos(a) * (ww / 2 - 0.006), o.edge, o.edgeEmis, [0, -a, 0]);
-      x += Math.cos(a) * seg; z += Math.sin(a) * seg;
-      a += curve / n;
+    for (let i = 0; i <= n; i++) {
+      pts.push({ x, z, a });
+      if (i < n) { x += Math.cos(a) * seg; z += Math.sin(a) * seg; a += curve / n; }
     }
-    return { x, z, a };
+    const width = (i) => { const f = i / n; return f < 0.8 ? w : w * Math.max(0, (1 - f) / 0.2); };
+    // 등(+쪽)은 끝까지 곧게, 날(-쪽)이 끝에서 올라감
+    const L = [], R = [];
+    pts.forEach((p, i) => {
+      const nx = -Math.sin(p.a), nz = Math.cos(p.a), ww = width(i);
+      L.push([p.x + nx * w / 2, p.z + nz * w / 2]);
+      R.push([p.x - nx * (ww - w / 2), p.z - nz * (ww - w / 2)]);
+    });
+    const sh = new THREE.Shape();
+    sh.moveTo(R[0][0] - x0, R[0][1]);
+    for (const [px, pz] of R) sh.lineTo(px - x0, pz);
+    for (let i = L.length - 1; i >= 0; i--) sh.lineTo(L[i][0] - x0, L[i][1]);
+    sh.closePath();
+    const m = this.mesh(bladeGeo(sh, t, w), color, o.emis);
+    m.position.x = x0;
+    this.parts.push(m);
+    if (o.edge) for (let i = 0; i < n * 0.8; i++) {
+      const p = pts[i], q = pts[i + 1], cx = (p.x + q.x) / 2, cz = (p.z + q.z) / 2, nx = -Math.sin(p.a), nz = Math.cos(p.a);
+      this.b(seg * 1.05, t * 0.85, 0.012, cx - nx * (w / 2 - 0.01), 0, cz - nz * (w / 2 - 0.01), o.edge, o.edgeEmis, [0, -p.a, 0]);
+    }
+    const e = pts[n];
+    return { x: e.x, z: e.z, a: e.a };
   }
 }
 
@@ -271,6 +317,70 @@ const BUILD = {
     for (const s of [-1, 1]) k.b(0.12, 0.12, 0.06, L + 0.12, 0, s * 0.26, '#c8a040', '#4a3008');
     k.dust = { from: L - 0.05, to: L + 0.3, color: '#fff4c0', emis: '#ffd24a' };
   },
+  // 급사의 파훼: 은빛 날에 푸른 금이 간 무늬, 날 끝이 두 갈래
+  '급사의 파훼'(k) {
+    k.pommel(0.07, '#c0c8e0', '#2a3050');
+    const h = k.handle(0.2, '#2a3048', '#8a9aff');
+    for (const s of [-1, 1]) k.b(0.05, 0.05, 0.17, h, 0, s * 0.1, '#c0c8e0', null, [0, s * 0.6, 0]);
+    k.b(0.07, 0.08, 0.07, h, 0, 0, '#8a9aff', '#3a4aff');
+    k.blade(h + 0.04, 1.02, 0.13, '#d8deee', { emis: '#202638', edge: '#8a9aff', edgeEmis: '#3a4aff' });
+    for (const [x, z, a] of [[0.2, 0.02, 0.6], [0.32, -0.02, -0.7], [0.46, 0.015, 0.5], [0.6, -0.015, -0.6], [0.74, 0.01, 0.6]]) k.b(0.1, 0.044, 0.01, h + x, 0, z, '#9aaaff', '#4a5aff', [0, a, 0]);
+  },
+  // 용화도: 붉게 타오르는 휜 칼, 용 비늘 날밑
+  '용화도'(k) {
+    k.b(0.05, 0.06, 0.06, -0.01, 0, 0, '#ffb040', '#a03000');
+    k.b(0.24, 0.05, 0.05, 0.12, 0, 0, '#2a0a0a');
+    for (let i = 0; i < 5; i++) k.b(0.03, 0.058, 0.058, 0.03 + i * 0.045, 0, 0, '#ff7a4a', null, [0.78, 0, 0]);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.b(0.025, 0.05, 0.05, 0.25, Math.sin(a) * 0.06, Math.cos(a) * 0.06, '#ffb040', '#802000', [a, 0, 0.78]); }
+    k.curved(0.27, 1.02, 0.08, '#ff7a4a', 0.32, { emis: '#a02a10', edge: '#ffe08a', edgeEmis: '#ff8a20' });
+  },
+  // 프로스트론: 얼음 도끼 (큰 초승달 날)
+  '프로스트론'(k) {
+    const L = 0.95;
+    k.b(L, 0.055, 0.055, L / 2, 0, 0, '#2a4a6a');
+    for (const x of [0.1, 0.4, 0.7]) k.b(0.04, 0.07, 0.07, x, 0, 0, '#bfefff');
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.14, 0.03); sh.quadraticCurveTo(-0.22, 0.24, -0.08, 0.42); sh.quadraticCurveTo(0.06, 0.32, 0.2, 0.38);
+    sh.quadraticCurveTo(0.12, 0.2, 0.16, 0.03); sh.lineTo(-0.14, 0.03);
+    const m = k.mesh(bladeGeo(sh, 0.05, 0.3), '#9ae8ff', '#1a6a9a'); m.position.x = L - 0.05; k.parts.push(m);
+    k.b(0.1, 0.06, 0.12, L - 0.03, 0, -0.05, '#bfefff', '#2a6a9a', [0, 0.78, 0]);
+    for (const [x, z] of [[-0.05, 0.25], [0.08, 0.3]]) k.b(0.05, 0.065, 0.05, L + x, 0, z, '#ffffff', '#5ab8ff', [0.6, 0.6, 0]);
+  },
+  // 망각의 집행자: 크고 검은 대검, 보라 룬
+  '망각의 집행자'(k) {
+    k.pommel(0.09, '#2a1a6a', '#1a0a4a');
+    const h = k.handle(0.32, '#140a2a', '#8a7aff', 0.065, 5);
+    k.b(0.09, 0.1, 0.46, h, 0, 0, '#2a1a4a');
+    for (const s of [-1, 1]) k.b(0.12, 0.08, 0.08, h + 0.03, 0, s * 0.24, '#8a7aff', '#4a3aff', [0, s * 0.5, 0]);
+    k.b(0.08, 0.11, 0.08, h, 0, 0, '#c0b0ff', '#6a5aff');
+    k.blade(h + 0.05, 1.3, 0.26, '#2a2440', { thick: 0.07, emis: '#100a20', edge: '#8a7aff', edgeEmis: '#5a4aff', fuller: '#5a4aaa', fullerEmis: '#2a1a8a' });
+    for (let i = 0; i < 5; i++) k.b(0.05, 0.08, 0.05, h + 0.2 + i * 0.2, 0, 0, '#c0b0ff', '#7a6aff', [0, 0.78, 0]);
+  },
+  // 부서진 빙하: 조각조각 떠 있는 얼음 날
+  '부서진 빙하'(k) {
+    k.pommel(0.06, '#bfe8ff', '#2a5a7a');
+    const h = k.handle(0.19, '#3a5a7a', '#ffffff');
+    k.guard(h, 0.2, '#dff6ff', 0.06);
+    k.blade(h + 0.03, 0.4, 0.12, '#bfe8ff', { tip: 'chisel', emis: '#1a4a6a', edge: '#ffffff' });
+    k.shards = [];
+    for (let i = 0; i < 4; i++) { const m = k.b(0.15, 0.04, 0.11 - i * 0.015, h + 0.55 + i * 0.17, 0, 0, '#d8f4ff', '#3a7aaa', [0, (i % 2 ? 1 : -1) * 0.25, 0]); k.parts.push(m); k.shards.push(m); }
+  },
+  // 얼음창: 긴 얼음 창
+  '얼음창'(k) {
+    const L = 1.3;
+    k.b(L, 0.045, 0.045, L / 2, 0, 0, '#8ab8d8');
+    for (const x of [0.2, 0.6, 1.0]) k.b(0.035, 0.06, 0.06, x, 0, 0, '#ffffff');
+    k.blade(L + 0.02, 0.42, 0.11, '#d8f4ff', { emis: '#2a6a9a', edge: '#ffffff' });
+    for (const s of [-1, 1]) k.b(0.14, 0.03, 0.04, L + 0.03, 0, s * 0.08, '#bfe8ff', '#2a6a9a', [0, s * 0.7, 0]);
+  },
+  // 혹한의 대검: 서리 낀 커다란 날
+  '혹한의 대검'(k) {
+    k.pommel(0.08, '#a6d8ff', '#2a5a8a');
+    const h = k.handle(0.3, '#2a3a5a', '#d8f0ff', 0.06, 5);
+    k.b(0.08, 0.09, 0.42, h, 0, 0, '#a6d8ff', '#1a4a7a');
+    k.blade(h + 0.04, 1.2, 0.22, '#a6d8ff', { thick: 0.06, emis: '#1a3a6a', edge: '#ffffff', fuller: '#ffffff', fullerEmis: '#5a9acc' });
+    for (let i = 0; i < 6; i++) k.b(0.045, 0.07, 0.045, h + 0.2 + i * 0.17, 0, (i % 2 ? 1 : -1) * 0.1, '#ffffff', '#6ab8ff', [0.7, 0.7, 0]);
+  },
   // 벚꽃도: 분홍 날, 벚꽃 꽃잎
   '벚꽃도'(k) {
     k.pommel(0.06, '#2a1a1a');
@@ -320,11 +430,53 @@ export function buildSword(tier, plus = 0, opt = {}) {
     const d = k.drip, drop = k.b(0.025, 0.035, 0.025, d.x, -0.03, d.z, '#8a0a0a', '#3a0000');
     k.anim.push((t) => { const f = (t * 0.8) % 1; drop.position.y = -0.03 - f * 0.25; drop.visible = f < 0.85; });
   }
+  // ---- 2세계 검: 날을 감싸는 빛 · 숨 쉬듯 밝아지는 날 · 날을 휘감는 빛 알갱이 · 끝을 도는 룬 ----
+  if (tier >= 20 && W.type !== 'pick') {
+    const glow = W.glow || W.color, hot = new THREE.Color(glow).lerp(new THREE.Color('#ffffff'), 0.35);
+    const add = (c, op) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: k.fog }); k.mats.push(m); return m; };
+    // 빛 껍질 (날 모양 그대로 조금 크게, 더해지는 빛)
+    const shells = [];
+    for (const p of k.parts.slice()) {
+      const bent = Math.abs(new THREE.Box3().setFromBufferAttribute(p.geometry.attributes.position).getCenter(new THREE.Vector3()).z) > 0.02; // 휜 날: 폭으로 키우면 부채처럼 퍼짐
+      for (const [sc, op] of [[1.3, 0.34], [1.7, 0.14]]) {
+        const sh = new THREE.Mesh(p.geometry, add(glow, op));
+        sh.position.copy(p.position); sh.rotation.copy(p.rotation);
+        const sz = bent ? 1 + (sc - 1) * 0.15 : sc;
+        sh.scale.copy(p.scale).multiply(new THREE.Vector3(1.02, sc * 1.8, sz));
+        sh.renderOrder = 2; sh.castShadow = false; k.g.add(sh); shells.push({ m: sh, op });
+      }
+    }
+    // 날이 숨 쉬듯 밝아짐 (빛 번짐이 생길 만큼 밝게)
+    const base = k.parts.map(p => p.material.emissive.clone());
+    const box = new THREE.Box3().setFromObject(k.g), x0 = Math.max(0.15, box.min.x + (box.max.x - box.min.x) * 0.3), x1 = box.max.x;
+    // 날을 휘감고 올라가는 빛 알갱이
+    const motes = Array.from({ length: 14 }, (_, i) => { const m = new THREE.Mesh(BOX, add(i % 3 ? glow : '#ffffff', 0.9)); m.castShadow = false; m.scale.setScalar(0.01); k.g.add(m); return m; });
+    // 끝을 도는 룬 (마름모 세 개)
+    const runes = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(BOX, add(hot, 0.85)); m.castShadow = false; m.scale.setScalar(0.05); k.g.add(m); return m; });
+    if (k.shards) k.shards.forEach((m, i) => { m.userData.y0 = m.position.y; m.userData.i = i; });
+    k.anim.push((t) => {
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
+      k.parts.forEach((p, i) => p.material.emissive.copy(base[i]).lerp(hot, 0.25 + pulse * 0.45));
+      for (const s of shells) s.m.material.opacity = s.op * (0.6 + pulse * 0.7);
+      motes.forEach((m, i) => {
+        const f = (t * 0.45 + i / motes.length) % 1, a = t * 5 + i * 2.4, r = 0.05 + 0.06 * Math.sin(f * Math.PI);
+        m.position.set(x0 + f * (x1 - x0), Math.sin(a) * r + f * 0.06, Math.cos(a) * r);
+        const sz = 0.03 * Math.sin(f * Math.PI) + 0.006; m.scale.setScalar(sz); m.rotation.set(t * 4 + i, t * 3, 0);
+      });
+      runes.forEach((m, i) => {
+        const a = t * 2.6 + i * Math.PI * 2 / 3;
+        m.position.set(x1 - 0.12, Math.sin(a) * 0.17, Math.cos(a) * 0.17);
+        m.rotation.set(0.78, t * 4, 0.78); m.material.opacity = 0.5 + 0.4 * Math.sin(t * 6 + i);
+      });
+      if (k.shards) for (const m of k.shards) m.position.y = m.userData.y0 + Math.sin(t * 2.5 + m.userData.i * 1.3) * 0.025;
+    });
+  }
   k.g.userData.update = (t) => { for (const f of k.anim) f(t); };
   k.g.userData.mats = k.mats;
+  k.g.userData.geos = k.geos;
   return k.g;
 }
 
 export function updateSword(g, t) { if (g && g.userData.update) g.userData.update(t); }
 
-export function disposeSword(g) { if (g) for (const m of g.userData.mats || []) m.dispose(); }
+export function disposeSword(g) { if (!g) return; for (const m of g.userData.mats || []) m.dispose(); for (const x of g.userData.geos || []) x.dispose(); }

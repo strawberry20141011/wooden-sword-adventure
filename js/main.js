@@ -5,7 +5,7 @@ import { loadWorld, warpTo, goArea, moveEntity, updateMonsters, updateSpawns, ST
 import { AREAS, recLevel } from './maps.js';
 import { newPlayer, useConsumable, recalc, gainExp } from './player.js';
 import { basicAttack, dash, updateProjectiles, updatePlayerCombat, revive } from './combat.js';
-import { useSkill, learn } from './skills.js';
+import { useSkill, learn, knows } from './skills.js';
 import { makeWeapon, addMat } from './loot.js';
 import { updateFx, notify, askConfirm } from './fx.js';
 import { init3d, resize3d, buildArea, render3d, V, FIRST_PERSON } from './draw3d.js';
@@ -39,7 +39,7 @@ function npcUse(n) {
   const p = G.player;
   if (n.sellSkill) {
     const { id, cost } = n.sellSkill;
-    if (p.skills[id]) { notify(`💬 ${n.name}: 이미 ${id}을(를) 알고 있구나`, '#ffd8e8'); return; }
+    if (knows(id)) { notify(`💬 ${n.name}: 이미 ${id}을(를) 알고 있구나`, '#ffd8e8'); return; }
     const lack = Object.entries(cost).filter(([k, c]) => (p.mats[k] || 0) < c);
     if (lack.length) { notify(`💬 ${n.name}: ${id}은(는) ${Object.entries(cost).map(([k, c]) => `${k} ${c}개`).join(' + ')}에 팔지`, '#ffd8e8'); return; }
     for (const [k, c] of Object.entries(cost)) p.mats[k] -= c;

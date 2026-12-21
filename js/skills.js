@@ -25,10 +25,22 @@ function inCone(m, x, y, ang, range, arc) {
 const near = (x, y, r) => G.monsters.filter(m => !m.dead && Math.hypot(m.x - x, m.y - y) <= r + m.r);
 
 // ---------- 기술 얻기 ----------
+// 한 번 배운 기술은 다시 못 배움 (각성해서 바뀐 기술도 마찬가지)
+// sk.learned: 지금까지 배운 기술 기록 (예전 저장은 지금 가진 기술과 그 각성 전 기술로 채움)
+function learnedSet(p) {
+  const sk = p.sk || (p.sk = {});
+  if (!sk.learned) {
+    sk.learned = {};
+    for (const id in p.skills) for (let k = id, n = 0; k && SKILLS[k] && n < 10; k = SKILLS[k].from, n++) sk.learned[k] = 1;
+  }
+  return sk.learned;
+}
+export function knows(id, p = G.player) { return !!(p.skills[id] || learnedSet(p)[id]); }
 export function learn(id, why = '') {
   const p = G.player;
-  if (!SKILLS[id] || p.skills[id]) return false;
+  if (!SKILLS[id] || knows(id, p)) return false;
   p.skills[id] = 1;
+  learnedSet(p)[id] = 1;
   const S = SKILLS[id];
   const list = p.slots;
   // 각성: 원래 기술은 없어지고 그 칸에 새 기술이 들어감
@@ -37,6 +49,7 @@ export function learn(id, why = '') {
     delete p.skills[S.from];
     i = list.indexOf(S.from);
     if (i >= 0) list[i] = id;
+    for (let k = 0; k < list.length; k++) if (list[k] === S.from) list[k] = null; // 같은 기술이 다른 칸에도 끼워져 있으면 비움
   }
   if (i < 0) { i = list.indexOf(null); if (i >= 0) list[i] = id; }
   recalc(p);
@@ -45,16 +58,17 @@ export function learn(id, why = '') {
   if (G.hooks.bigLoot) G.hooks.bigLoot(`${S.icon} ${id}`, '#7fe0ff');
   return true;
 }
-const tryLearn = (id, pct, why) => { if (!G.player.skills[id] && Math.random() * 100 < pct) learn(id, why); };
+const tryLearn = (id, pct, why) => { if (!knows(id) && Math.random() * 100 < pct) learn(id, why); };
 // 몬스터가 떨어뜨린 기술은 스킬북으로 들어옴 → K 기술 창에서 읽어서 배움
 export function gainBook(id, why = '') {
   const p = G.player, S = SKILLS[id];
   if (!S) return;
   p.books[id] = (p.books[id] || 0) + 1;
-  notify(`📘 ${S.icon} ${id} 스킬북을 얻었어요${why ? ' — ' + why : ''} (K 기술 창에서 읽기)`, '#7fe0ff');
+  notify(`📘 ${S.icon} ${id} 스킬북을 얻었어요${why ? ' — ' + why : ''}${knows(id) ? ' (이미 배운 기술이라 거래용)' : ' (K 기술 창에서 읽기)'}`, '#7fe0ff');
   if (G.hooks.bigLoot) G.hooks.bigLoot(`📘 ${id} 스킬북`, '#7fe0ff');
 }
-const tryBook = (id, pct, why) => { const p = G.player; if (!p.skills[id] && !p.books[id] && Math.random() * 100 < pct) gainBook(id, why); };
+// 스킬북은 이미 배운 기술이어도 떨어짐 (거래용). 읽어서 다시 배우지는 못함
+const tryBook = (id, pct, why) => { if (Math.random() * 100 < pct) gainBook(id, why); };
 
 // ---------- 기술 쓰기 ----------
 export function useSkill(i) {
@@ -63,6 +77,7 @@ export function useSkill(i) {
   if (!id || p.dead) return;
   const S = SKILLS[id];
   if (S.type === 'passive') return; // 패시브는 끼워 두면 계속 효과
+  if (!ACT[id]) return; // 아직 못 쓰는 기술 (잠긴 2세계·이벤트 기술)
   if (isFrozen()) return; // 얼어붙으면 못 씀
   if (p.skillLocked) { addText(p.x, p.y - 1.2, '스킬이 잠겼어요 (◇의 형상)', '#c8b8ff'); return; }
   if ((p.skillCd[id] || 0) > 0) return;
@@ -475,7 +490,11 @@ Object.assign(ACT, {
   '낙뢰'(p) {
     const t = front(p, 7, 60), x = t ? t.x : p.x + Math.cos(p.aim) * 3, y = t ? t.y : p.y + Math.sin(p.aim) * 3;
     bolt(x, y, 2);
-    for (const m of near(x, y, 2)) { stunN(m, 3); damageMonster(m, p.atk * 13.25, { skill: '낙뢰', color: '#cfe8ff' }); }
+    for (const m of near(x, y, 2)) {
+      // 뇌제 각성 준비: 낙뢰 1500번 뒤 보이드로버에게 낙뢰를 맞힘 → 이제 보이드로버의 낙뢰에 맞으면 각성
+      if (m.key === 'voidRover' && (p.skillUse['낙뢰'] || 0) >= 1500 && !knows('뇌제') && !p.sk.roverBolt) { p.sk.roverBolt = true; notify('⚡ 보이드로버에게 낙뢰를 맞혔어요! 이제 보이드로버의 낙뢰에 맞으면 뇌제로 각성해요', '#cfe8ff'); }
+      stunN(m, 3); damageMonster(m, p.atk * 13.25, { skill: '낙뢰', color: '#cfe8ff' });
+    }
   },
   '뇌제'(p) {
     const ca = Math.cos(p.aim), sa = Math.sin(p.aim);
@@ -687,7 +706,7 @@ Object.assign(ACT, {
 // 파라다이스 무사(스폰 앞 NPC): 멸섬 → 벚화섬, 선혈참멸 → 연벚참 (파라다이스 수장의 인정 1개씩)
 G.hooks.paradiseTalk = () => {
   const p = G.player, seal = '파라다이스 수장의 인정';
-  const pairs = [['멸섬', '벚화섬'], ['선혈참멸', '연벚참']].filter(([a, b]) => p.skills[a] && !p.skills[b]);
+  const pairs = [['멸섬', '벚화섬'], ['선혈참멸', '연벚참']].filter(([a, b]) => p.skills[a] && !knows(b));
   if (!pairs.length) return false;
   if (!(p.mats[seal] > 0)) { notify(`💬 파라다이스 무사: 「${pairs[0][0]}… 우리 비전 기술의 흔적이군. ${seal}을(를) 가져오면 원본을 알려 주지.」`, '#ffd8e8'); return true; }
   const [a, b] = pairs[0];
@@ -727,7 +746,7 @@ function afterUse(id, p, cost) {
   if (id === '재생') { p.sk.regenMp += cost; if (p.sk.regenMp >= 5000) learn('연생', '재생으로 마나 5000'); }
   // ---- 2세계 각성 (위키 조건, 줄인 곳은 알림에 적음) ----
   if (id === '일점 집중') { p.sk.pointMp = (p.sk.pointMp || 0) + cost; if (p.maxMp >= 10000 && p.sk.pointMp >= 10000) learn('일점 폭발', '일점 집중으로 마나 1만'); }
-  if (id === '회전참수' && G.monsters.some(m => !m.dead && m.key === 'hallucination' && Math.hypot(m.x - p.x, m.y - p.y) < 6)) tryLearn('흡풍월참', 10, '더 할루시네이션 옆에서 회전참수');
+  if (id === '회전참수' && G.monsters.some(m => !m.dead && m.key === 'hallucination' && Math.hypot(m.x - p.x, m.y - p.y) < 8)) tryLearn('흡풍월참', 10, '더 할루시네이션 옆에서 회전참수');
   if (id === '흡풍월참' && (p.mats['회월핵'] || 0) > 0) { p.mats['회월핵']--; learn('회천월극', '흡풍월참을 끼고 회월핵 사용'); }
   if (id === '낙화참' && use >= 5000 && (p.kills.samurai || 0) >= 999 && (p.kills.paradiseChief || 0) >= 999 && p.mats['사무라이들의 성배'] > 0 && p.mats['선혈 사무라이의 일기'] > 0 && p.mats['수장의 일기'] > 0 && p.sk.oldMemory)
     learn('낙화참 · 만개', '일기 두 종류 + 사무라이들의 성배 + 낙화참 5000번 + 선혈의 사무라이·파라다이스 수장 999번 + 옛 수장의 기억');
@@ -736,7 +755,6 @@ function afterUse(id, p, cost) {
   if (id === '검기' && use >= 1000 && p.stats.atk > 0 && !p.stats.def && !p.stats.mp && !p.stats.hp) learn('혈참', '검기 1000번 + 스탯을 모두 공격에');
   if (id === '충격파' && use >= 1000 && p.mp + cost >= 250000) learn('파동', '충격파 1000번 + 마나 250K 이상');
   if (id === '포쇄결박' && use >= 1250 && G.monsters.some(m => !m.dead && m.key === 'scala' && Math.hypot(m.x - p.x, m.y - p.y) < 8)) learn('감천쇄묘', '포쇄결박 1250번 + 스칼라 앞에서 쓰기');
-  if (id === '낙뢰' && use >= 1500 && G.monsters.some(m => !m.dead && m.key === 'voidRover' && Math.hypot(m.x - p.x, m.y - p.y) < 8)) learn('뇌제', '낙뢰 1500번 + 보이드로버에게 낙뢰');
   if (id === '광명') { p.sk.lightMp += cost; if (p.sk.lightMp >= 100000) learn('광천', '광명으로 마나 10만'); }
 }
 
@@ -764,17 +782,39 @@ export function onKillMonster(m, opt) {
   if (opt.skill === '혈참') { p.sk.bloodKills = (p.sk.bloodKills || 0) + 1; if (p.sk.bloodKills >= 2500) learn('극혈참', '혈참으로 2500마리'); }
   if (opt.skill === '급류') { p.sk.rapidKill = (p.sk.rapidKill || 0) + 1; if (p.sk.rapidKill >= 10) learn('천수창', '급류 한 번에 10마리'); }
   if (opt.skill === '천수창' && m.key === 'poseidon') learn('피어라이즈', '천수창 창으로 포세이돈 막타');
-  if (opt.skill === '뇌제' && G.monsters.some(o => !o.dead && o.key === 'voidRover')) { p.sk.stormKills = (p.sk.stormKills || 0) + 1; if (p.sk.stormKills >= 50) learn('스트라이크', '보이드로버가 살아 있을 때 뇌제로 50마리'); }
+  // 스트라이크: 각성 문구가 뜬 뒤 그 보이드로버가 죽기 전에 뇌제로 50마리
+  if (p.sk.strikeOn && m.key === 'voidRover' && m.id === p.sk.strikeOn) {
+    p.sk.strikeOn = null;
+    if (!knows('스트라이크')) notify(`보이드로버가 쓰러져서 스트라이크 각성 기회가 사라졌어요 (뇌제 ${p.sk.stormKills || 0}/50마리)`, '#ff9a9a');
+  }
+  if (opt.skill === '뇌제' && p.sk.strikeOn && !knows('스트라이크')) {
+    if (!G.monsters.some(o => !o.dead && o.id === p.sk.strikeOn)) p.sk.strikeOn = null;
+    else {
+      p.sk.stormKills = (p.sk.stormKills || 0) + 1;
+      if (p.sk.stormKills % 10 === 0 && p.sk.stormKills < 50) notify(`⚡ 스트라이크 각성: 뇌제로 ${p.sk.stormKills}/50마리`, '#cfe8ff');
+      if (p.sk.stormKills >= 50) { p.sk.strikeOn = null; learn('스트라이크', '보이드로버가 쓰러지기 전에 뇌제로 50마리'); }
+    }
+  }
   // 최초의 파라다이스 수장 (영상): 일섬을 끼고 잡으면 극광결, 그 뒤로 일섬·극광결을 끼고 잡으면 낮은 확률로 자하신성다연절단섬
   if (m.key === 'firstChief') {
-    if (!p.skills['극광결'] && has('일섬')) learn('극광결', '일섬을 끼고 최초의 파라다이스 수장 처치');
-    else if (!p.skills['자하신성다연절단섬'] && (has('일섬') || has('극광결')) && Math.random() * 100 < JAHA_PCT) learn('자하신성다연절단섬', '최초의 파라다이스 수장 처치 (낮은 확률)');
+    if (!knows('극광결') && has('일섬')) learn('극광결', '일섬을 끼고 최초의 파라다이스 수장 처치');
+    else if (!knows('자하신성다연절단섬') && (has('일섬') || has('극광결')) && Math.random() * 100 < JAHA_PCT) learn('자하신성다연절단섬', '최초의 파라다이스 수장 처치 (낮은 확률)');
   }
   if (opt.skill === '연속 베기' && p.hp < p.maxHp * 0.05) learn('사생결단 - 베기', '체력 5% 밑에서 연속 베기로 잡음');
 }
 
-export function onPlayerHurt(dmg, opt) {
+export function onPlayerHurt(dmg, opt, src) {
   const p = G.player;
+  // 흡풍월참 (위키): 회전참수를 가진 채 더 할루시네이션의 끌어당기기 + 회전참수 콤보에 맞으면 10%
+  if (opt.cause === 'pullSpin' && p.skills['회전참수']) tryLearn('흡풍월참', 10, '더 할루시네이션의 끌어당기기 + 회전참수에 맞음');
+  // 뇌제 (위키): 낙뢰 1500번 → 보이드로버에게 낙뢰 → 보이드로버의 낙뢰에 맞기
+  if (opt.cause === 'voidBolt' && p.skills['낙뢰'] && p.sk.roverBolt && (p.skillUse['낙뢰'] || 0) >= 1500) { p.sk.roverBolt = false; learn('뇌제', '낙뢰 1500번 + 보이드로버에게 낙뢰 + 보이드로버의 낙뢰에 맞음'); }
+  // 스트라이크 (위키): 뇌제를 가진 채 보이드로버에게 맞다 보면 각성 문구 → 그 보이드로버가 죽기 전 뇌제로 50마리
+  if (src && src.key === 'voidRover' && !src.dead && p.skills['뇌제'] && !knows('스트라이크') && !p.sk.strikeOn && Math.random() < 0.15) {
+    p.sk.strikeOn = src.id; p.sk.stormKills = 0;
+    notify('⚡ 몸속에서 벼락이 꿈틀거린다… 보이드로버가 쓰러지기 전에 뇌제로 50마리를 잡으세요!', '#ffe14a');
+    if (G.hooks.bigLoot) G.hooks.bigLoot('⚡ 각성의 기운', '#ffe14a');
+  }
   if (opt.cause === 'groundCrasher' && p.hp <= 0 && has('내려찍기')) learn('그라운드 크래셔', '내려찍기를 끼고 더 할루시네이션의 그라운드 크래셔에 사망'); // 위키 얻는 법
   if (p.chain && p.chain.breakable) { p.chain = null; addText(p.x, p.y - 1.4, '사슬이 끊겼어요!', '#d8dee8'); } // 포쇄결박: 맞으면 끊김
   if (has('경질화')) { p.sk.hardDmg += dmg; if (p.sk.hardDmg >= 100000) learn('초경질', '경질화로 피해 10만'); }

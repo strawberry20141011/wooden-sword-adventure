@@ -1109,7 +1109,7 @@ function bossSkills(m, dt, d, enr) {
         if (m.dead) return;
         effect({ type: 'ring', x: m.x, y: m.y, radius: S.radius, color: '#fff0b0', dur: 0.4, fill: true });
         addText(m.x, m.y - m.r - 1, '회전참수', '#ffd24a', true);
-        if (!p.dead && Math.hypot(p.x - m.x, p.y - m.y) <= S.radius + p.r * 0.5) hitPlayer(m.atk * S.dmg, m);
+        if (!p.dead && Math.hypot(p.x - m.x, p.y - m.y) <= S.radius + p.r * 0.5) hitPlayer(m.atk * S.dmg, m, { cause: 'pullSpin' });
       } });
     m.state = 'slamWait'; m.slamT = S.delay + 0.4;
     return true;
@@ -1170,6 +1170,98 @@ function bossSkills(m, dt, d, enr) {
         } });
     }
     m.atkCd = Math.max(m.atkCd, 0.6);
+  }
+  // ---------- 월드 보스: 보이드로버 · 보이드러너 ----------
+  // 낙뢰: 내 자리와 둘레에 보라 원 → 벼락 (맞으면 cause 'voidBolt' → 낙뢰 각성 「뇌제」·「스트라이크」 조건)
+  if (skills.includes('voidBolt') && m.cds.voidBolt <= 0 && d < 16) {
+    const S = BOSS_SKILLS.voidBolt;
+    m.cds.voidBolt = S.cd / enr;
+    addText(m.x, m.y - m.r - 1, '낙뢰', '#d8b8ff', true);
+    for (let i = 0; i < S.n; i++) {
+      const a = (i / (S.n - 1)) * Math.PI * 2 + Math.random(), r = i === 0 ? 0 : S.spread * (0.5 + Math.random() * 0.5);
+      const cx = p.x + Math.cos(a) * r, cy = p.y + Math.sin(a) * r;
+      effect({ type: 'telegraph', x: cx, y: cy, radius: S.radius, dur: S.delay + i * 0.12, color: '#b07aff', owner: m,
+        onEnd: () => {
+          effect({ type: 'line', x: cx - 0.15, y: cy - 2.5, dx: 0, dy: 1, len: 2.6, width: 0.4, dur: 0.18, color: '#ffffff' });
+          effect({ type: 'ring', x: cx, y: cy, radius: S.radius, color: '#d8b8ff', dur: 0.3, fill: true });
+          burst(cx, cy - 0.4, '#c8a8ff', 14, 6);
+          if (!p.dead && Math.hypot(p.x - cx, p.y - cy) <= S.radius + p.r) hitPlayer(m.atk * S.dmg, m, { cause: 'voidBolt' });
+        } });
+    }
+    m.state = 'slamWait'; m.slamT = 0.6;
+    return true;
+  }
+  // 뇌창 (보이드러너): 나를 향해 넓은 줄 → 낙뢰와 거대한 창이 줄을 꿰뚫음 → 둘레를 회전 참격
+  if (skills.includes('voidSpear') && m.cds.voidSpear <= 0 && d < 14) {
+    const S = BOSS_SKILLS.voidSpear;
+    m.cds.voidSpear = S.cd / enr;
+    const a = Math.atan2(p.y - m.y, p.x - m.x), dx = Math.cos(a), dy = Math.sin(a), x0 = m.x, y0 = m.y;
+    effect({ type: 'line', x: x0, y: y0, dx, dy, len: S.len, width: S.width, dur: S.delay, color: '#ff3a5a', owner: m });
+    addText(m.x, m.y - m.r - 1, '뇌창', '#ff8aa0', true);
+    setTimeout(() => {
+      if (m.dead) return;
+      effect({ type: 'line', x: x0, y: y0, dx, dy, len: S.len, width: S.width * 0.5, dur: 0.35, color: '#ffffff' });
+      for (let k = 1; k <= 4; k++) burst(x0 + dx * S.len * k / 4, y0 + dy * S.len * k / 4, '#ff8aa0', 8, 6);
+      if (!p.dead && segDist(p.x, p.y, x0, y0, dx, dy, S.len) < S.width / 2 + p.r) hitPlayer(m.atk * S.dmg, m, { cause: 'voidBolt' });
+      effect({ type: 'telegraph', x: m.x, y: m.y, radius: S.spinR, dur: 0.5, color: '#ff3a5a', owner: m });
+      for (let k = 0; k < S.spin; k++) setTimeout(() => {
+        if (m.dead) return;
+        effect({ type: 'swing', x: m.x, y: m.y - 0.3, ang: k * 1.3, arc: Math.PI * 1.2, range: S.spinR, dur: 0.15, color: '#ff6a8a' });
+        if (!p.dead && Math.hypot(p.x - m.x, p.y - m.y) <= S.spinR + p.r * 0.5) hitPlayer(m.atk * S.spinDmg, m);
+      }, 500 + k * 100);
+    }, S.delay * 1000);
+    m.state = 'slamWait'; m.slamT = S.delay + 1.6;
+    return true;
+  }
+  // 공허 균열 (보이드로버): 보스 둘레 넓은 고리가 터짐, 보스 바로 옆은 안전
+  if (skills.includes('voidRift') && m.cds.voidRift <= 0 && d < 10) {
+    const S = BOSS_SKILLS.voidRift;
+    m.cds.voidRift = S.cd / enr;
+    const cx = m.x, cy = m.y;
+    addText(m.x, m.y - m.r - 1, '공허 균열', '#c48aff', true);
+    effect({ type: 'telegraph', x: cx, y: cy, radius: S.r1, dur: S.delay, color: '#7a3aff', owner: m });
+    effect({ type: 'ring', x: cx, y: cy, radius: S.r0, color: '#ffffff', dur: S.delay });
+    setTimeout(() => {
+      if (m.dead) return;
+      effect({ type: 'ring', x: cx, y: cy, radius: S.r1, color: '#b07aff', dur: 0.4, fill: true });
+      effect({ type: 'ring', x: cx, y: cy, radius: S.r0, color: '#2a1a4a', dur: 0.4, fill: true });
+      const dd = Math.hypot(p.x - cx, p.y - cy);
+      if (!p.dead && dd > S.r0 && dd <= S.r1 + p.r) hitPlayer(m.atk * S.dmg, m);
+    }, S.delay * 1000);
+    m.state = 'slamWait'; m.slamT = S.delay + 0.3;
+    return true;
+  }
+  // 순간이동 내려찍기 (보이드러너)
+  if (skills.includes('voidBlink') && m.cds.voidBlink <= 0 && d > 3.5 && d < 16) {
+    const S = BOSS_SKILLS.voidBlink;
+    m.cds.voidBlink = S.cd / enr;
+    const cx = p.x, cy = p.y;
+    effect({ type: 'telegraph', x: cx, y: cy, radius: S.radius, dur: S.delay, color: '#ff3a5a', owner: m,
+      onEnd: () => {
+        if (m.dead) return;
+        burst(m.x, m.y - 0.5, '#ff6a8a', 16);
+        if (!collides(cx, cy, m.r * 0.8, false, null) && (!m.room || inRect(m.room, cx, cy))) { m.x = cx; m.y = cy; }
+        effect({ type: 'shock', x: cx, y: cy, radius: S.radius, dur: 0.35 });
+        if (!p.dead && Math.hypot(p.x - cx, p.y - cy) <= S.radius + p.r) hitPlayer(m.atk * S.dmg, m);
+      } });
+    m.state = 'slamWait'; m.slamT = S.delay + 0.2;
+    return true;
+  }
+  // 공허 휘두르기: 앞쪽 넓은 부채꼴
+  if (skills.includes('voidSweep') && m.cds.voidSweep <= 0 && d < 4) {
+    const S = BOSS_SKILLS.voidSweep;
+    m.cds.voidSweep = S.cd / enr;
+    const ang = Math.atan2(p.y - m.y, p.x - m.x);
+    effect({ type: 'cone', x: m.x, y: m.y, ang, arc: S.arc, range: S.range, dur: S.delay, color: m.def.glow || '#9a5aff' });
+    setTimeout(() => {
+      if (m.dead) return;
+      effect({ type: 'cone', x: m.x, y: m.y, ang, arc: S.arc, range: S.range, dur: 0.25, color: '#1a0a2a' });
+      const dx = p.x - m.x, dy = p.y - m.y, dd = Math.hypot(dx, dy);
+      let da = Math.abs(Math.atan2(dy, dx) - ang) % (Math.PI * 2); if (da > Math.PI) da = Math.PI * 2 - da;
+      if (!p.dead && dd < S.range + p.r && da < S.arc / 2) hitPlayer(m.atk * S.dmg, m);
+    }, S.delay * 1000);
+    m.state = 'slamWait'; m.slamT = S.delay + 0.3;
+    return true;
   }
   // 내려찍기 (갑옷 고블린): 맞으면 1초 공중에 뜸
   if (skills.includes('slamUp') && m.cds.slamUp <= 0 && d < 4) {

@@ -11,7 +11,7 @@ import {
 import { mountSwordView } from './swordview.js';
 import { addStat, equipFromBag, unequipAcc, setSlot, clearSlot, recalc, useConsumable, feedCore } from './player.js';
 import { MANA_CORE, coreNeed } from './data.js';
-import { learn, useMany } from './skills.js';
+import { learn, useMany, knows } from './skills.js';
 import { tradeHtml, tradeAct, setTradeSearch } from './trade.js';
 import { marketHtml, marketAct, setMarketRedraw, inTrade, cancelTrade, updateLobbyLv } from './market.js';
 import { ON } from './online.js';
@@ -183,6 +183,13 @@ export function nearNpc() {
   return G.map.npcs.find(n => Math.hypot(n.x - p.x, n.y - p.y) < 1.9 && (!n.need || p.skills[n.need]));
 }
 
+// 재료 칸으로 들어온 황망(거래·예전 저장) → 가방 아이템 「황금 망각의 스프」로 옮겨서 쓸 수 있게
+export function fixGoldSoup() {
+  const p = G.player;
+  if (!p || !(p.mats['황망'] > 0)) return;
+  p.items.goldSoup = (p.items.goldSoup || 0) + p.mats['황망'];
+  delete p.mats['황망'];
+}
 // ---------------- 창 열고 닫기 ----------------
 export function openWin(name) {
   if (name === 'trade') updateLobbyLv();
@@ -206,6 +213,7 @@ export function toggleWin(name) {
 
 export function refresh() {
   const box = $('win-box');
+  fixGoldSoup();
   hideTip();
   if (UI.open === 'bag') box.innerHTML = bagHtml();
   else if (UI.open === 'stats') box.innerHTML = statsHtml();
@@ -248,7 +256,7 @@ function rushHtml() {
   const shop = Object.keys(SKILLS).filter(id => SKILLS[id].token).map(id => {
     const S = SKILLS[id];
     return `<div class="mat">${S.icon} ${esc(id)} <small>🪙 ${S.token.toLocaleString()} 토큰 · ${esc(S.desc)}</small>
-      ${p.skills[id] ? '<small class="up">배웠어요</small>' : `<button class="sm" data-act="buyToken" data-k="${esc(id)}" ${p.tokens >= S.token ? '' : 'disabled'}>사기</button>`}</div>`;
+      ${knows(id) ? '<small class="up">배웠어요</small>' : `<button class="sm" data-act="buyToken" data-k="${esc(id)}" ${p.tokens >= S.token ? '' : 'disabled'}>사기</button>`}</div>`;
   }).join('');
   return head('⚔️ 보스 러시') + `
     <p>1세계 보스가 차례로 나와요: ${RUSH_ORDER.map(k => esc(MONSTERS[k].name)).join(' → ')}</p>
@@ -448,6 +456,7 @@ function statsHtml() {
   return head('스탯 (C)') + `
     <div class="lvline">Lv <b>${p.lv}</b> · 남은 스탯 포인트 <b class="pts">${p.points}</b> <small class="dim">(1포인트 = +${+(STAT_PCT * 100 * (p.coreMul || 1)).toFixed(2)}%, 기본값 + 장비 합계에 곱함. 한 스탯에 ${STAT_BONUS_EVERY}포인트마다 다 계산한 최종 값에 ×${1 + STAT_BONUS_PCT}씩 계속 곱함)</small></div>
     ${rows}
+    ${p.items.goldSoup || p.items.soup ? `<div class="sum">${p.items.goldSoup ? `🥘 황금 망각의 스프(황망) <b>${p.items.goldSoup}</b> <button class="sm" data-act="useLuna" data-k="goldSoup">먹고 스탯 되돌리기</button> <small class="dim">(없어지지 않아요)</small> ` : ''}${p.items.soup ? `🍲 망각의 스프 <b>${p.items.soup}</b> <button class="sm" data-act="soup">먹기</button>` : ''}</div>` : ''}
     ${coreBox}
     <div class="sum">공격력 <b>${p.atk}</b> · 방어력 <b>${p.def}</b> · 최대 HP <b>${p.maxHp}</b> · 최대 마나 <b>${p.maxMp}</b><br>
     HP 회복 ${p.hpRegen.toFixed(2)}/초 · 마나 회복 ${p.mpRegen.toFixed(2)}/초</div>
@@ -471,9 +480,9 @@ function booksHtml() {
   const ids = Object.keys(p.books).filter(id => p.books[id] > 0 && SKILLS[id]);
   if (!ids.length) return '<div class="sub">스킬북</div><div class="dim">아직 스킬북이 없어요. 몬스터가 기술을 떨어뜨리면 스킬북으로 들어와요.</div>';
   return '<div class="sub">스킬북 — 읽으면 그 기술을 배워요</div>' + ids.map(id => {
-    const S = SKILLS[id], got = !!p.skills[id];
+    const S = SKILLS[id], got = knows(id);
     return `<div class="skrow"><span class="ski">📘</span>
-      <div class="skt"><b>${S.icon} ${esc(id)}</b> <small>× ${p.books[id]}</small><br><small>${esc(S.desc)}</small>${got ? '<br><span class="up">이미 배운 기술</span>' : S.locked ? '<br><span class="dim">2세계 기술이라 아직 못 읽어요</span>' : ''}</div>
+      <div class="skt"><b>${S.icon} ${esc(id)}</b> <small>× ${p.books[id]}</small><br><small>${esc(S.desc)}</small>${got ? `<br><span class="up">이미 배운 기술${p.skills[id] ? '' : ' (각성해서 다시 못 배워요)'}</span>` : S.locked ? '<br><span class="dim">2세계 기술이라 아직 못 읽어요</span>' : ''}</div>
       <div class="skb">${got || S.locked ? '' : `<button class="sm" data-act="readBook" data-k="${esc(id)}">읽기</button>`}<button class="sm" data-act="dropBook" data-k="${esc(id)}">버리기</button></div></div>`;
   }).join('');
 }
@@ -493,6 +502,8 @@ function skillsHtml() {
       '관조': `마나 낮은 채로 ${k.lowMpT} / 60초`, '고블린의 격노': `고블린의 분노로 고블린 ${k.angryGob || 0} / 1000마리`,
       '일격': `강타 ${u['강타'] || 0} / 300번`, '연격': `강타로 ${k.smashKills || 0} / 500마리`,
       '정좌': `가만히 서서 마나 ${Math.round(k.sitMp || 0)} / 3000`,
+      '뇌제': `낙뢰 ${(u['낙뢰'] || 0).toLocaleString()} / 1500번${k.roverBolt ? ' · 보이드로버에게 낙뢰 ✔ → 보이드로버의 낙뢰에 맞기' : ''}`,
+      '스트라이크': k.strikeOn ? `각성 문구 ✔ · 뇌제로 ${k.stormKills || 0} / 50마리` : '각성 문구를 기다리는 중',
     };
     return m[id] ? ` · <b>${m[id]}</b>` : '';
   };
@@ -591,7 +602,7 @@ function skillDexHtml() {
     <p><b>${where}</b> · ${S.type === 'passive' ? '패시브' : '액티브'}${mp}${S.cd != null ? ` · 대기 <b>${S.cd}초</b>` : ''} · ${p.skills[id] ? '<b class="up">배웠어요</b>' : evolved(id) ? '<b class="up">각성해서 바뀌었어요</b>' : '<span class="dim">아직 못 배움</span>'}</p>
     <p>${esc(S.desc)}</p>
     <div class="sub">사용한 횟수</div>
-    <div>${S.type === 'passive' ? '<span class="dim">패시브라 쓰는 횟수가 없어요</span>' : `<b>${(p.skillUse[id] || 0).toLocaleString()}번</b>`}${S.type !== 'passive' && !S.locked && (p.skills[id] || evolved(id)) ? ` <button class="sm" data-act="useMany" data-k="${esc(id)}">${p.skills[id] ? '⚡ 100번 쓰기' : '⚡ 다시 배우고 100번 쓰기'}</button>` : ''}</div>
+    <div>${S.type === 'passive' ? '<span class="dim">패시브라 쓰는 횟수가 없어요</span>' : `<b>${(p.skillUse[id] || 0).toLocaleString()}번</b>`}${S.type !== 'passive' && !S.locked && p.skills[id] ? ` <button class="sm" data-act="useMany" data-k="${esc(id)}">⚡ 100번 쓰기</button>` : ''}</div>
     <div class="sub">얻는 방법</div>
     <div>${esc(S.get || '-')}</div>${skillWays(id)}
     ${S.from ? `<div class="sub">이전 기술 (각성하면 덮어써짐)</div><div>${SKILLS[S.from]?.icon || ''} ${esc(S.from)}</div>` : ''}
@@ -619,7 +630,7 @@ function shopHtml() {
     ${UI.bagTab === 'loot' ? `<div class="sub">전리품 팔기 <button class="sm" data-act="sellAllMats">팔 수 있는 전리품 모두 팔기</button></div>${matsHtml(true)}` : ''}
     ${UI.bagTab === 'item' ? '<div class="dim">아이템은 팔 수 없어요</div>' : ''}
     ${Object.keys(SKILLS).some(id => SKILLS[id].price) ? '<div class="sub">기술 사기</div>' : ''}${Object.keys(SKILLS).filter(id => SKILLS[id].price).map(id => { const S = SKILLS[id]; return `<div class="mat">${S.icon} ${esc(id)} <small>${S.price.toLocaleString()} G · ${esc(S.desc)}</small>
-      ${p.skills[id] ? '<small class="up">배웠어요</small>' : `<button class="sm" data-act="buySkill" data-k="${esc(id)}" ${p.gold >= S.price ? '' : 'disabled'}>사기</button>`}</div>`; }).join('')}
+      ${knows(id) ? '<small class="up">배웠어요</small>' : `<button class="sm" data-act="buySkill" data-k="${esc(id)}" ${p.gold >= S.price ? '' : 'disabled'}>사기</button>`}</div>`; }).join('')}
     <div class="sub">재료 사기</div><div class="mats">${mbuy}</div>`;
 }
 
@@ -906,10 +917,10 @@ export function bindWindow(onTitle) {
     else if (act === 'combine') doCombine(+t.dataset.i);
     else if (act === 'dex') UI.dexSel = t.dataset.k;
     else if (act === 'skdex') UI.skSel = t.dataset.k;
-    else if (act === 'useMany') { const id = t.dataset.k; if (!G.player.skills[id]) learn(id, '도감에서 다시 배움 (다른 쪽 각성 보기)'); const before = new Set(Object.keys(G.player.skills)); useMany(id, 100); const nx = Object.keys(G.player.skills).find(n => !before.has(n) && SKILLS[n].from === id); if (nx) UI.skSel = nx; }
+    else if (act === 'useMany') { const id = t.dataset.k; if (!G.player.skills[id]) return; const before = new Set(Object.keys(G.player.skills)); useMany(id, 100); const nx = Object.keys(G.player.skills).find(n => !before.has(n) && SKILLS[n].from === id); if (nx) UI.skSel = nx; }
     else if (act === 'skTab') UI.skTab = t.dataset.t;
     else if (act === 'bagTab') UI.bagTab = t.dataset.t;
-    else if (act === 'readBook') { const id = t.dataset.k; if (p.books[id] > 0 && !p.skills[id]) { p.books[id]--; learn(id, '스킬북을 읽었어요'); } }
+    else if (act === 'readBook') { const id = t.dataset.k; if (p.books[id] > 0 && !knows(id)) { p.books[id]--; learn(id, '스킬북을 읽었어요'); } }
     else if (act === 'dropBook') { const id = t.dataset.k; if (p.books[id] > 0) p.books[id]--; }
     else if (act === 'starter') { const id = t.dataset.id; p.starter = id; learn(id, '기초 기술'); closeWin(); return; }
     else if (act === 'unslot') clearSlot(t.dataset.type, +t.dataset.i);
@@ -947,10 +958,10 @@ export function bindWindow(onTitle) {
     else if (act === 'enterGoblin') { closeWin(); enterGoblin(); return; }
     else if (act === 'buyToken') {
       const id = t.dataset.k, S = SKILLS[id];
-      if (S && S.token && !p.skills[id] && p.tokens >= S.token) { p.tokens -= S.token; learn(id, '보스 러시 상점에서 샀어요'); }
+      if (S && S.token && !knows(id) && p.tokens >= S.token) { p.tokens -= S.token; learn(id, '보스 러시 상점에서 샀어요'); }
     } else if (act === 'buySkill') {
       const id = t.dataset.k, S = SKILLS[id];
-      if (S && S.price && !p.skills[id] && p.gold >= S.price) { p.gold -= S.price; learn(id, '상점에서 샀어요'); }
+      if (S && S.price && !knows(id) && p.gold >= S.price) { p.gold -= S.price; learn(id, '상점에서 샀어요'); }
     } else if (act === 'buyMat') {
       const k = t.dataset.k, n = +t.dataset.n, M = MATERIALS[k];
       if (M.buy != null && p.gold >= M.buy * n) { p.gold -= M.buy * n; addMat(k, n); }
