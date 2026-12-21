@@ -4,7 +4,7 @@ import { AREAS } from './maps.js';
 import { toScreen } from './draw3d.js';
 import { NET } from './net.js';
 import { mySay } from './chat.js';
-import { COMBAT } from './data.js';
+import { COMBAT, MONSTERS } from './data.js';
 
 let cv, ctx, dpr = 1;
 const popups = [];
@@ -108,6 +108,25 @@ export function drawOverlay(dt) {
     if (!lab || Math.hypot(b.cx - p.x, b.cy - p.y) > 22) continue;
     const s = toScreen(b.rect.x0 + 1, 2.6, b.cy);
     if (s) text(lab, s.x, s.y, '#ffd0a0', 14);
+  }
+  // 보스 리스폰까지 남은 시간 (보스가 없는 방 가운데에 크게)
+  const now = Date.now(), clock = (sec) => sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : `${sec}초`;
+  for (const b of m.bossRooms) {
+    if (!b.on || Math.hypot(b.cx - p.x, b.cy - p.y) > 30) continue;
+    if (G.monsters.some(x => x.src === b && !x.dead)) continue;
+    if (b.once && G.flags[b.flag]) continue;
+    let left = Math.ceil(((G.bossTimers[b.flag] || 0) - now) / 1000), name = MONSTERS[b.m]?.name || '보스';
+    if (b.worldBoss) {
+      if (G.flags.worldBossPending) left = 1;
+      else { left = Math.ceil(((G.flags.worldBossNext || now) - now) / 1000); name = '월드 보스'; }
+    }
+    if (left <= 0) continue;
+    if (b.keyFlag && G.flags[b.keyFlag] !== true) { const s0 = toScreen(b.cx, 2.4, b.cy); if (s0) text(`🔒 ${name} — 열쇠로 문을 열면 나와요`, s0.x, s0.y, '#cfe6ff', 14); continue; }
+    const s = toScreen(b.cx, 2.4, b.cy);
+    if (s) {
+      text(name, s.x, s.y - 18, '#ffd0a0', 14);
+      text(`⏳ 리스폰까지 ${clock(left)}`, s.x, s.y, '#ffe14a', 18);
+    }
   }
   // 잠긴 관문
   for (const g of m.gates) {
