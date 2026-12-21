@@ -508,8 +508,10 @@ export const MONSTERS = {
                   drops: [['조화석', 100, 1, 3], ['심연 티끌', 22.5, 1, 1], ['심연석', 1.25, 1, 1], ['심연의 정수', 0.065, 1, 1]] },
   // ---------- 월드 보스 (위키): 2시간마다 루나아크 회관. 방어력 「메탈」 = 한 번 때리면 1씩 ----------
   voidRover:    { name: '[공허의 방랑자] 보이드로버', look: 'voidWalker', color: '#2a1a4a', glow: '#9a5aff', hpFix: 333, atk: 2.6, def: 0, speed: 2.4, size: 1.3, boss: true, metal: true, exp: 20,
+                  skills: ['voidBolt', 'voidSweep', 'voidRift'], // 낙뢰(내 자리와 둘레에 벼락) · 공허 휘두르기 · 공허 균열(둘레 고리 폭발)
                   drops: [['마나석', 100, 1, 3], ['알 수 없는 지도', 50, 1, 1], ['1관문 열쇠', 5, 1, 1], ['2관문 열쇠', 1, 1, 1], ['회월핵', 0.45, 1, 1], ['3관문 열쇠', 0.1, 1, 1], ['마력 핵', 0.1, 1, 1]] },
   voidRunner:   { name: '[공허의 추방자] 보이드러너', look: 'voidWalker', color: '#4a0a1a', glow: '#ff3a5a', hpFix: 999, atk: 2.8, def: 0, speed: 2.8, size: 1.4, boss: true, metal: true, exp: 24,
+                  skills: ['voidBolt', 'voidSpear', 'voidBlink', 'voidSweep'], // 낙뢰 · 뇌창(낙뢰 + 거대한 창 + 회전 참격) · 순간이동 내려찍기 · 공허 휘두르기
                   drops: [['알 수 없는 지도', 100, 1, 1], ['화염구', 100, 1, 1], ['조화석', 100, 1, 3], ['공간 티끌', 100, 1, 1], ['마력 핵', 10, 1, 1], ['회월핵', 1.5, 1, 1], ['공허의 보물상자', 1, 1, 1]] },
   // ---------- 망각화 (위키) ----------
   hardWall: { name: '단단한 벽', look: 'redWall', color: '#c0141e', hpFix: 25000000, atk: 0, def: 0, speed: 0, size: 0.9, still: true, boss: true, noExp: true, heading: 0, drops: [] }, // 위키: 체력 25M, 떨구는 것 없음
@@ -626,6 +628,12 @@ export const BOSS_SKILLS = {
   multiSlash: { cd: 5, hits: 3, gap: 0.25, delay: 0.45, dmg: 0.6 },   // 연속 베기 3번 + 출혈
   teleport: { cd: 7, delay: 0.9, radius: 2.2, dmg: 1.6 },  // 타이탄: 내 자리로 순간이동해 내려침
   lightning: { cd: 6, delay: 1.0, radius: 1.5, n: 3, dmg: 1.3 }, // 타이탄: 번개 3개
+  // 월드 보스 보이드로버 · 보이드러너
+  voidBolt:  { cd: 5,   delay: 1.0, radius: 1.6, n: 5, spread: 3.2, dmg: 1.4 },          // 낙뢰: 내 자리 + 둘레에 보라 원 → 하늘에서 벼락 (스킬 「뇌제」 얻는 데 씀)
+  voidSweep: { cd: 4,   delay: 0.7, range: 4.2, arc: 2.6, dmg: 1.6 },                    // 공허 휘두르기: 앞쪽 넓은 부채꼴
+  voidRift:  { cd: 9,   delay: 1.4, r0: 2.5, r1: 6.5, dmg: 2.0 },                        // 공허 균열: 가까이는 안전, 둘레 고리가 터짐 (보스 품으로 파고들기)
+  voidSpear: { cd: 9,   delay: 1.1, len: 16, width: 2.2, dmg: 2.2, spin: 10, spinR: 3.4, spinDmg: 0.25 }, // 뇌창: 낙뢰 → 긴 줄 따라 거대한 창 → 둘레 회전 참격 10번
+  voidBlink: { cd: 7,   delay: 0.8, radius: 2.4, dmg: 1.8 },                             // 보이드러너: 내 자리로 순간이동해 내려찍기
 };
 
 // ---------------- 기술 42개 (위키 1세계) ----------------
@@ -683,7 +691,7 @@ export const SKILLS = {
   '일점 집중':   { world: 2, type: 'active', icon: '🎯', mp: 200, cd: 5, desc: '공격을 한 점에 압축시켜 찌름, 500%', get: '다크 기사단장 ?%' },
   '일점 폭발':   { world: 2, type: 'active', icon: '💢', mp: '200 + 남은 마나 10%', mpBase: 200, mpPct: 0.1, cd: 5, from: '일점 집중', desc: '평타 500% + 남은 마나 10% × 25', get: '일점 집중으로 마나 1만 쓰기 (마나 1만 이상 필요)' },
   '회전참수':    { world: 2, type: 'active', icon: '🌀', mp: 250, cd: 7, desc: '평타 700%', get: '더 할루시네이션 0.7%' },
-  '흡풍월참':    { world: 2, type: 'active', icon: '🌪️', mp: 250, cd: 7, from: '회전참수', desc: '주위 적을 당긴 뒤 회전 공격 1000% (1초 띄움)', get: '더 할루시네이션의 끌어당기기 + 회참 콤보에 맞으면 10%' },
+  '흡풍월참':    { world: 2, type: 'active', icon: '🌪️', mp: 250, cd: 7, from: '회전참수', desc: '주위 적을 당긴 뒤 회전 공격 1000% (1초 띄움)', get: '회전참수를 가진 채 더 할루시네이션의 끌어당기기 + 회참 콤보에 맞으면 10% (옆에서 회전참수를 써도 10%)' },
   '회천월극':    { world: 2, type: 'active', icon: '🌙', mp: 250, cd: 7, from: '흡풍월참', desc: '평타 2750%', get: '흡풍월참이 있는 상태에서 회월핵 쓰기' },
   '낙화참':      { world: 2, type: 'active', icon: '🌸', mp: 550, cd: 12, desc: '40% × 40번, 총 1600%', get: '파라다이스 수장 0.4%' },
   '낙화참 · 만개': { world: 2, type: 'active', icon: '💮', mp: 550, cd: 12, from: '낙화참', desc: '50% × 60번 + 낙인 555%, 총 3555%', get: '선혈의 사무라이의 일기 · 파라다이스 수장의 일기 · 사무라이의 성배 얻기, 낙화참 5000번, 선혈의 사무라이 999번 · 파라다이스 수장 999번 잡기, 벚꽃의 낙인에서 옛 수장의 기억 보기' },
@@ -702,8 +710,8 @@ export const SKILLS = {
   '천수창':      { world: 2, type: 'active', icon: '🔱', mp: 1250, cd: 12, from: '급류', desc: '창 700% + 번당 200%', get: '급류로 한 번에 10마리 이상 잡기' },
   '피어라이즈':  { world: 2, type: 'active', icon: '💦', mp: 1250, cd: 12, from: '천수창', desc: '창 999% + 번당 350%, 물기둥이 적을 쫓아감', get: '천수창 창 피해로 포세이돈 막타 치기' },
   '낙뢰':        { world: 2, type: 'active', icon: '⚡', mp: 999, cd: 9, desc: '1325%', get: '[공허의 방랑자] 보이드로버 / [공허의 추방자] 보이드러너 (확률)' },
-  '뇌제':        { world: 2, type: 'active', icon: '🌩️', mp: 999, cd: 9, from: '낙뢰', desc: '평타 955%, 755%, 555% 차례로', get: '낙뢰 1500번 쓴 뒤 보이드로버에게 낙뢰를 쓰고 낙뢰에 맞기' },
-  '스트라이크':  { world: 2, type: 'active', icon: '✴️', mp: 999, cd: 9, from: '낙뢰', desc: '가운데 벼락 1625% + X자 벼락 500·600·700%, 스킬 저항 1/5 감소', get: '보이드로버에게 맞다가 각성 문구가 뜨면 월보 죽기 전 뇌제로 50마리 잡기' },
+  '뇌제':        { world: 2, type: 'active', icon: '🌩️', mp: 999, cd: 9, from: '낙뢰', desc: '평타 955%, 755%, 555% 차례로', get: '낙뢰 1500번 쓴 뒤 보이드로버에게 낙뢰를 맞히고, 보이드로버의 낙뢰에 맞기' },
+  '스트라이크':  { world: 2, type: 'active', icon: '✴️', mp: 999, cd: 9, from: '낙뢰', desc: '가운데 벼락 1625% + X자 벼락 500·600·700%, 스킬 저항 1/5 감소', get: '뇌제를 가진 채 보이드로버에게 맞다가 각성 문구가 뜨면, 그 보이드로버가 죽기 전 뇌제로 50마리 잡기' },
   '공간 찢기':   { world: 2, locked: true, type: 'active', icon: '🕳️', desc: '피해 10m 이상이면 공간 티끌을 줌', get: '위키에 내용 없음' },
   '할퀴기':      { world: 2, type: 'passive', icon: '🐾', mp: 300, cd: 0.6, desc: '기본 공격이 할퀴기로 바뀜, 벨수록 빨라짐 (40% × 2 ~ 60% × 2)', get: '칼드라크 0.3%' },
   '마나클로':    { world: 2, type: 'passive', icon: '💠', mp: '300 ~ 1500', cd: 0.6, from: '할퀴기', desc: '더 강한 손톱 (80% × 2 ~ 120% × 2)', get: '마력핵 10개, 공간 티끌 5000개를 가진 채 할퀴기로 때리면 (확률)' },

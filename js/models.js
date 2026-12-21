@@ -54,6 +54,8 @@ class Model {
     const s = moving ? Math.sin(t * speed) * 0.6 : 0;
     this.legs.forEach((l, i) => { l.rotation.z = i % 2 ? s : -s; });
     for (const w of this.wings) w.g.rotation.x = Math.sin(t * 16) * 0.7 * w.side;
+    if (this.cape) this.cape.rotation.z = moving ? -0.25 - Math.abs(Math.sin(t * speed)) * 0.12 : -0.06 - Math.sin(t * 2) * 0.03;
+    if (this.armL && this.isPlayer) this.armL.rotation.z = moving ? Math.sin(t * speed) * 0.5 : 0;
   }
   dispose() {
     for (const m of this.mats) m.dispose();
@@ -61,31 +63,89 @@ class Model {
 }
 
 // ---------------- 주인공 ----------------
+// 머리는 더 둥글게 (모서리를 크게 깎은 상자)
+const HEAD = new RoundedBoxGeometry(1, 1, 1, 4, 0.2);
+// 두 점 사이를 잇는 상자 (팔 등)
+function link(M, parent, a, b, thick, color) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+  const m = M.box(parent, len, thick, thick, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, color);
+  m.rotation.order = 'YZX';
+  m.rotation.y = -Math.atan2(dz, dx);
+  m.rotation.z = Math.atan2(dy, Math.hypot(dx, dz));
+  return m;
+}
 export function makePlayer() {
   const M = new Model();
   M.isPlayer = true;
-  M.leg(0.13, 0.3, 0.13, 0, 0.09, '#4a3020');
-  M.leg(0.13, 0.3, 0.13, 0, -0.09, '#4a3020');
-  M.torso = M.box(M.body, 0.26, 0.34, 0.38, 0, 0.47, 0, '#3a6fb0');
-  M.box(M.body, 0.27, 0.05, 0.39, 0, 0.33, 0, '#5a3a1e');
-  M.armL = M.box(M.body, 0.12, 0.3, 0.12, 0.02, 0.48, -0.25, '#3a6fb0');
-  M.box(M.body, 0.3, 0.3, 0.3, 0, 0.8, 0, '#f1c9a0');
-  M.box(M.body, 0.02, 0.06, 0.05, 0.155, 0.83, 0.07, '#222');
-  M.box(M.body, 0.02, 0.06, 0.05, 0.155, 0.83, -0.07, '#222');
+  const SKIN = '#f6d2b0', TUNIC = '#3a72c0', TUNIC_D = '#2c5794', PANTS = '#3a3446', LEATHER = '#6a4528', LEATHER_D = '#4a2e1a', GOLD = '#e8c45a', HAIR = '#5a3a24', HAIR_D = '#462c1a', CAPE = '#c8343c', CAPE_D = '#9a2430';
+  // 다리 (바지 + 부츠)
+  for (const z of [0.085, -0.085]) {
+    const g = M.leg(0.12, 0.3, 0.12, 0, z, PANTS);
+    M.box(g, 0.15, 0.13, 0.14, 0.015, -0.24, 0, LEATHER);        // 부츠
+    M.box(g, 0.155, 0.035, 0.145, 0.012, -0.17, 0, '#8a6038');   // 부츠 테두리
+    M.box(g, 0.06, 0.03, 0.15, 0.08, -0.29, 0, LEATHER_D);       // 앞코
+  }
+  M.boots = M.legs;
+  // 몸통: 웃옷 + 아래 자락 + 허리띠 + 옷깃
+  M.torso = M.box(M.body, 0.25, 0.3, 0.36, 0, 0.49, 0, TUNIC);
+  M.box(M.body, 0.27, 0.1, 0.38, 0, 0.32, 0, TUNIC_D);                   // 아래 자락
+  M.box(M.body, 0.02, 0.1, 0.05, 0.136, 0.32, 0, TUNIC);                 // 자락 갈라진 곳
+  M.box(M.body, 0.27, 0.05, 0.385, 0, 0.375, 0, LEATHER);                // 허리띠
+  M.box(M.body, 0.03, 0.06, 0.07, 0.138, 0.375, 0, GOLD);                // 버클
+  M.box(M.body, 0.03, 0.03, 0.035, 0.15, 0.375, 0, LEATHER_D);
+  M.box(M.body, 0.12, 0.04, 0.16, 0.08, 0.63, 0, '#f2ece0');            // 흰 옷깃
+  M.box(M.body, 0.02, 0.12, 0.03, 0.128, 0.56, 0, '#f2ece0');            // 앞섶
+  M.box(M.body, 0.2, 0.04, 0.05, 0.02, 0.52, 0.12, LEATHER, null).rotation.x = 0.9; // 어깨끈 (등 뒤 칼집)
+  // 어깨 보호대
+  for (const z of [0.2, -0.2]) M.box(M.body, 0.16, 0.06, 0.1, 0, 0.635, z, LEATHER).rotation.x = z > 0 ? -0.25 : 0.25;
+  // 망토: 어깨에서 등 뒤로 늘어짐 (걸을 때 펄럭임)
+  M.cape = new THREE.Group(); M.cape.position.set(-0.13, 0.64, 0); M.body.add(M.cape);
+  M.box(M.cape, 0.04, 0.44, 0.34, -0.02, -0.22, 0, CAPE);
+  M.box(M.cape, 0.045, 0.05, 0.345, -0.02, -0.42, 0, CAPE_D);
+  M.box(M.body, 0.07, 0.05, 0.3, -0.12, 0.645, 0, CAPE_D);              // 망토 깃
+  // 왼팔 (소매 + 손)
+  M.armL = new THREE.Group(); M.armL.position.set(0, 0.6, -0.235); M.body.add(M.armL);
+  M.box(M.armL, 0.11, 0.2, 0.11, 0.01, -0.09, 0, TUNIC);
+  M.box(M.armL, 0.115, 0.05, 0.115, 0.01, -0.2, 0, LEATHER);          // 가죽 팔목
+  M.box(M.armL, 0.095, 0.09, 0.095, 0.015, -0.265, 0, SKIN);          // 손
+  // 머리
+  const head = new THREE.Mesh(HEAD, new THREE.MeshLambertMaterial({ color: SKIN }));
+  head.material.userData.baseEmissive = head.material.emissive.clone();
+  head.scale.set(0.32, 0.31, 0.32); head.position.set(0, 0.83, 0); head.castShadow = true;
+  M.body.add(head); M.mats.push(head.material);
+  // 눈 (흰자 + 눈동자 + 반짝임) · 눈썹 · 볼 · 입
+  for (const z of [0.07, -0.07]) {
+    M.box(M.body, 0.02, 0.085, 0.065, 0.158, 0.81, z, '#ffffff');
+    M.box(M.body, 0.022, 0.075, 0.045, 0.162, 0.802, z - Math.sign(z) * 0.006, '#2a2238');
+    M.box(M.body, 0.024, 0.022, 0.018, 0.166, 0.828, z + 0.01, '#ffffff');
+    M.box(M.body, 0.02, 0.016, 0.065, 0.158, 0.875, z, HAIR_D).rotation.x = z > 0 ? 0.12 : -0.12;
+    M.box(M.body, 0.012, 0.025, 0.045, 0.161, 0.76, z * 1.5, '#ff9a90');
+  }
+  M.box(M.body, 0.014, 0.014, 0.045, 0.161, 0.745, 0, '#b0605a');
+  // 머리카락: 윗머리 · 앞머리 · 옆머리 · 뒷머리 · 삐친 머리
   M.hair = [
-    M.box(M.body, 0.32, 0.09, 0.32, -0.01, 0.97, 0, '#5a3a22'),
-    M.box(M.body, 0.07, 0.22, 0.32, -0.13, 0.86, 0, '#5a3a22'),
+    M.box(M.body, 0.34, 0.1, 0.34, -0.01, 0.98, 0, HAIR),
+    M.box(M.body, 0.1, 0.27, 0.34, -0.13, 0.86, 0, HAIR),
+    M.box(M.body, 0.2, 0.15, 0.06, -0.04, 0.9, 0.155, HAIR),
+    M.box(M.body, 0.2, 0.15, 0.06, -0.04, 0.9, -0.155, HAIR),
   ];
+  for (const [z, l, a] of [[0.115, 0.08, -0.3], [0.045, 0.06, 0.2], [-0.03, 0.07, -0.2], [-0.11, 0.075, 0.3]]) {
+    const b = M.box(M.body, 0.05, l, 0.08, 0.14, 0.97 - l / 2, z, HAIR); b.rotation.x = a;    // 앞머리
+  }
+  const tuft = M.box(M.body, 0.04, 0.12, 0.06, 0.02, 1.07, 0, HAIR); tuft.rotation.z = -0.5;   // 삐친 머리
+  M.hair.push(tuft);
   M.helm = new THREE.Group();
   M.helmTop = M.box(M.helm, 0.35, 0.15, 0.35, 0, 0.99, 0, '#888');
   M.helmSide = M.box(M.helm, 0.3, 0.16, 0.36, -0.03, 0.88, 0, '#888');
   M.body.add(M.helm);
-  M.boots = M.legs.map(l => M.box(l, 0.16, 0.1, 0.15, 0.02, -0.27, 0, '#4a3020'));
 
-  // 검: 몸과 따로 돌아가게 (모양은 swords.js)
+  // 검: 몸과 따로 돌아가게 (모양은 swords.js). 오른팔도 검과 같이 돌아감
   M.sword = new THREE.Group();
   M.sword.position.set(0, 0.48, 0);
   M.root.add(M.sword);
+  link(M, M.sword, [0, 0.12, 0.235], [0.1, 0.02, 0.07], 0.105, TUNIC);   // 오른팔 소매
+  M.box(M.sword, 0.07, 0.11, 0.11, 0.115, 0.0, 0.03, LEATHER);           // 가죽 팔목
+  M.box(M.sword, 0.09, 0.095, 0.1, 0.14, 0, 0, SKIN);                    // 칼을 쥔 손
   M.equipKey = '';
   return M;
 }

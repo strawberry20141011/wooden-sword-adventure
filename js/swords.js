@@ -1,12 +1,36 @@
 // 검 20개 모양 (블록으로 만듦)
 // 손잡이 끝이 x = 0, 날 끝이 +x 쪽. 날의 넓은 면은 x–z 평면 (y가 두께)
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { WEAPONS } from './data.js';
 
-const BOX = new THREE.BoxGeometry(1, 1, 1);
+// 손잡이·날밑 조각은 모서리를 살짝 깎은 상자 (빛이 모서리에 맺혀서 덜 밋밋함)
+const BOX = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
+
+// 날: 평평한 판 모양(x = 길이, y = 폭)을 두께만큼 밀어내고 가장자리를 비스듬히 깎음 → 날이 선 것처럼 보임
+// 결과 기하: x = 길이, z = 폭, y = 두께 (가운데가 y = 0)
+function bladeGeo(shape, t, w) {
+  const bev = Math.min(w * 0.3, 0.03);
+  const core = Math.max(0.004, t * 0.35);
+  const g = new THREE.ExtrudeGeometry(shape, { depth: core, bevelEnabled: true, bevelThickness: (t - core) / 2, bevelSize: bev, bevelOffset: -bev, bevelSegments: 1, curveSegments: 10 });
+  g.translate(0, 0, -core / 2);
+  g.rotateX(Math.PI / 2);   // 판의 y → 세계 z(폭), 밀어낸 쪽 → 세계 y(두께)
+  g.computeVertexNormals();
+  return g;
+}
 
 class Kit {
-  constructor(opt) { this.g = new THREE.Group(); this.mats = []; this.parts = []; this.anim = []; this.fog = opt.fog !== false; }
+  constructor(opt) { this.g = new THREE.Group(); this.mats = []; this.geos = []; this.parts = []; this.anim = []; this.fog = opt.fog !== false; }
+  // 직접 만든 기하로 조각 하나
+  mesh(geo, color, emis) {
+    const mat = new THREE.MeshLambertMaterial({ color, fog: this.fog });
+    if (emis) mat.emissive = new THREE.Color(emis);
+    mat.userData.base = mat.emissive.clone();
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    this.g.add(m); this.mats.push(mat); this.geos.push(geo);
+    return m;
+  }
   // 상자 하나: 길이(x) · 두께(y) · 폭(z)
   b(w, h, d, x, y, z, color, emis, rot) {
     const mat = new THREE.MeshLambertMaterial({ color, fog: this.fog });
@@ -27,34 +51,56 @@ class Kit {
   }
   pommel(size, color, emis) { return this.b(size, size, size, -size * 0.3, 0, 0, color, emis); }
   guard(x, width, color, thick = 0.05, len = 0.045) { return this.b(len, thick, width, x, 0, 0, color); }
-  // 곧은 날: x0에서 len만큼, 끝은 점점 좁아짐
+  // 곧은 날: x0에서 len만큼, 끝은 매끈하게 좁아짐 (tip: point 뾰족 · round 둥긂 · chisel 비스듬히 잘림)
   blade(x0, len, w, color, o = {}) {
-    const t = o.thick || 0.035, tipL = o.tip === 'chisel' ? w * 0.4 : w * 1.1;
+    const t = o.thick || 0.035, h = w / 2;
+    const tipL = o.tip === 'chisel' ? w * 0.6 : o.tip === 'round' ? w * 0.9 : w * 1.6;
     const body = len - tipL;
-    this.parts.push(this.b(body, t, w, x0 + body / 2, 0, 0, color, o.emis));
-    const steps = 3;
-    for (let i = 0; i < steps; i++) {
-      const k = 1 - (i + 1) / (steps + 1);
-      const ww = o.tip === 'round' ? w * (0.85 - i * 0.2) : w * k;
-      this.parts.push(this.b(tipL / steps, t * 0.95, Math.max(0.012, ww), x0 + body + tipL * (i + 0.5) / steps, 0, o.tip === 'chisel' ? -0 : 0, color, o.emis));
-    }
-    if (o.fuller) this.b(body * 0.85, t + 0.006, w * 0.22, x0 + body * 0.45, 0, 0, o.fuller, o.fullerEmis);
-    if (o.edge) for (const s of [-1, 1]) this.b(body, t + 0.004, 0.012, x0 + body / 2, 0, s * (w / 2 - 0.006), o.edge, o.edgeEmis);
+    const sh = new THREE.Shape();
+    sh.moveTo(0, -h); sh.lineTo(body, -h);
+    if (o.tip === 'round') sh.quadraticCurveTo(len, -h, len, 0), sh.quadraticCurveTo(len, h, body, h);
+    else if (o.tip === 'chisel') sh.lineTo(len, -h * 0.2), sh.lineTo(len - tipL * 0.15, h * 0.25), sh.lineTo(body, h);
+    else sh.quadraticCurveTo(body + tipL * 0.55, -h * 0.9, len, 0), sh.quadraticCurveTo(body + tipL * 0.55, h * 0.9, body, h);
+    sh.lineTo(0, h); sh.lineTo(0, -h);
+    const m = this.mesh(bladeGeo(sh, t, w), color, o.emis);
+    m.position.x = x0;
+    this.parts.push(m);
+    // 가운데 홈 · 날 가장자리 빛줄
+    if (o.fuller) this.b(body * 0.85, t + 0.008, w * 0.2, x0 + body * 0.45, 0, 0, o.fuller, o.fullerEmis);
+    if (o.edge) for (const sd of [-1, 1]) this.b(body * 0.97, t * 0.85, 0.014, x0 + body * 0.485, 0, sd * (h - 0.012), o.edge, o.edgeEmis);
     return x0 + len;
   }
-  // 휜 날 (카타나·단검): 조각을 이어 붙이며 조금씩 꺾음
+  // 휜 날 (카타나·단검): 가운데 줄을 조금씩 꺾으며 매끈한 판으로 만듦, 끝은 날 쪽이 올라가며 뾰족
   curved(x0, len, w, color, curve, o = {}) {
-    const n = 8, seg = len / n, t = o.thick || 0.03;
+    const n = 16, seg = len / n, t = o.thick || 0.03;
+    const pts = [];
     let x = x0, z = 0, a = 0;
-    for (let i = 0; i < n; i++) {
-      const ww = i < n - 2 ? w : w * (n - i) / 3;
-      const cx = x + Math.cos(a) * seg / 2, cz = z + Math.sin(a) * seg / 2;
-      this.parts.push(this.b(seg * 1.08, t, ww, cx, 0, cz, color, o.emis, [0, -a, 0]));
-      if (o.edge) this.b(seg * 1.08, t + 0.004, 0.012, cx - Math.sin(a) * (ww / 2 - 0.006), 0, cz + Math.cos(a) * (ww / 2 - 0.006), o.edge, o.edgeEmis, [0, -a, 0]);
-      x += Math.cos(a) * seg; z += Math.sin(a) * seg;
-      a += curve / n;
+    for (let i = 0; i <= n; i++) {
+      pts.push({ x, z, a });
+      if (i < n) { x += Math.cos(a) * seg; z += Math.sin(a) * seg; a += curve / n; }
     }
-    return { x, z, a };
+    const width = (i) => { const f = i / n; return f < 0.8 ? w : w * Math.max(0, (1 - f) / 0.2); };
+    // 등(+쪽)은 끝까지 곧게, 날(-쪽)이 끝에서 올라감
+    const L = [], R = [];
+    pts.forEach((p, i) => {
+      const nx = -Math.sin(p.a), nz = Math.cos(p.a), ww = width(i);
+      L.push([p.x + nx * w / 2, p.z + nz * w / 2]);
+      R.push([p.x - nx * (ww - w / 2), p.z - nz * (ww - w / 2)]);
+    });
+    const sh = new THREE.Shape();
+    sh.moveTo(R[0][0] - x0, R[0][1]);
+    for (const [px, pz] of R) sh.lineTo(px - x0, pz);
+    for (let i = L.length - 1; i >= 0; i--) sh.lineTo(L[i][0] - x0, L[i][1]);
+    sh.closePath();
+    const m = this.mesh(bladeGeo(sh, t, w), color, o.emis);
+    m.position.x = x0;
+    this.parts.push(m);
+    if (o.edge) for (let i = 0; i < n * 0.8; i++) {
+      const p = pts[i], q = pts[i + 1], cx = (p.x + q.x) / 2, cz = (p.z + q.z) / 2, nx = -Math.sin(p.a), nz = Math.cos(p.a);
+      this.b(seg * 1.05, t * 0.85, 0.012, cx - nx * (w / 2 - 0.01), 0, cz - nz * (w / 2 - 0.01), o.edge, o.edgeEmis, [0, -p.a, 0]);
+    }
+    const e = pts[n];
+    return { x: e.x, z: e.z, a: e.a };
   }
 }
 
@@ -322,9 +368,10 @@ export function buildSword(tier, plus = 0, opt = {}) {
   }
   k.g.userData.update = (t) => { for (const f of k.anim) f(t); };
   k.g.userData.mats = k.mats;
+  k.g.userData.geos = k.geos;
   return k.g;
 }
 
 export function updateSword(g, t) { if (g && g.userData.update) g.userData.update(t); }
 
-export function disposeSword(g) { if (g) for (const m of g.userData.mats || []) m.dispose(); }
+export function disposeSword(g) { if (!g) return; for (const m of g.userData.mats || []) m.dispose(); for (const x of g.userData.geos || []) x.dispose(); }
