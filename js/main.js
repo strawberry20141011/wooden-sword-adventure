@@ -439,6 +439,13 @@ if (ON.enabled) {
 
 // 주인 계정 한 번만: Lv 130 · 마나 코어 Lv 50 · 가장 좋은 검 (망각의 집행자 품질 100 +35)
 function ownerGrant(p) {
+  // 두 번째 선물 (한 번만): 강방 5,000,000개
+  if (!p.ownerGrant2) {
+    p.ownerGrant2 = true;
+    p.items.protect = (p.items.protect || 0) + 5000000;
+    setTimeout(() => notify('👑 주인 계정 선물: 강방 5,000,000개 (가방 → 전리품)', '#ffd24a'), 2200);
+    save();
+  }
   if (p.ownerGrant1) return;
   p.ownerGrant1 = true;
   const w = p.equip.weapon;
