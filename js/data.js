@@ -395,9 +395,9 @@ export const MONSTERS = {
   slime:        { hpFix: 80, xp: 30, name: '슬라임',     look: 'slime',    color: '#2cf02c', hp: 0.6, atk: 0.8, def: 0.5, speed: 2.0, size: 0.42,
                   drops: [['슬라임 점액', 100, 2, 4]] },
   goblin:       { hpFix: 40, xp: 20, name: '고블린',     look: 'goblin',   color: '#3cbf3c', hp: 0.8, atk: 1.0, def: 0.8, speed: 2.8, size: 0.42,
-                  drops: [['고블린 피', 100, 1, 3]] },
+                  drops: [['고블린 피', 100, 1, 3], ['고블린 코어', 1, 1, 1]] },
   goblinChief:  { hpFix: 270, name: '갑옷 고블린', look: 'armorGoblin',   color: '#4f7f2c', hp: 9,   atk: 1.5, def: 1.2, speed: 2.4, size: 0.85, boss: true, exp: 10, crown: true, skills: ['throw', 'slamUp'], // 사용자: 돌 던지기 + 내려찍기, 위키: 돌을 평타로 치면 되튕김
-                  drops: [['고블린 피', 100, 20, 60]] },
+                  drops: [['고블린 피', 100, 20, 60], ['고블린 코어', 30, 1, 1]] },
   golem:        { hpFix: 175, name: '동굴 골렘',       look: 'golem',    color: '#8d8d84', hp: 1.2, atk: 1.0, def: 1.5, speed: 1.8, size: 0.55,
                   drops: [['돌', 90, 1, 2], ['철', 30, 1, 2], ['금', 10, 1, 2], ['다이아몬드', 2, 1, 2], ['골렘 코어', 0.1, 1, 1], ['마나석', 0.001, 1, 1]] },
   mummy:        { hpFix: 550, name: '미라',       look: 'mummy',    color: '#d9cfab', hp: 0.9, atk: 1.0, def: 0.9, speed: 2.2, size: 0.45, onHit: { curse: true }, // 사용자: 저주 (1씩 10틱)
