@@ -95,7 +95,7 @@ export const AREAS = {
   lunaHall: {
     name: '루나아크 회관', theme: 'lunahall', world: 2, spawnPt: true, w: 64, h: 40, base: 1,
     recOnly: [{ m: 'voidRover', lv: [50, 50] }, { m: 'voidRunner', lv: [50, 50] }], // 월드 보스 (2시간마다)
-    zones: [{ m: 'sporeling', lv: [50, 50], x: [0.04, 0.96], y: [0.02, 0.5], n: 14 }],
+    zones: [{ m: 'sporeling', lv: [50, 50], x: [0.04, 0.96], y: [0.02, 0.5], n: 70 }],
   },
   luna: {
     name: '루나아크', theme: 'luna', world: 2, spawnPt: true, w: 100, h: 56, base: 1,
