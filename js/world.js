@@ -13,8 +13,62 @@ export function inRect(r, x, y, pad = 0) {
 }
 
 export function gateOpen(x, y) {
-  for (const g of G.map.gates) for (const [gx, gy] of g.tiles) if (gx === x && gy === y) return g.need ? !!(G.player && G.player.mats[g.need] > 0) : g.dash ? !!(G.player && G.player.dash && G.player.dash.skill) : !!G.flags[g.flag]; // 검은 벽: 돌진 기술(일섬 등)을 쓰는 중에만 지나감 (Q 대쉬는 안 됨)
+  for (const g of G.map.gates) for (const [gx, gy] of g.tiles) if (gx === x && gy === y) return g.need ? !!(G.player && G.player.mats[g.need] > 0) : g.dash ? !!(G.player && G.player.dash && G.player.dash.skill) : flagOn(g.flag) || hasPass(g); // 검은 벽: 돌진 기술(일섬 등)을 쓰는 중에만 지나감 (Q 대쉬는 안 됨)
   return true;
+}
+
+// ---------- 다시 닫히는 문 ----------
+// 아틀란티스 관문 열쇠: G.flags['key_관문'] = 열린 끝 시각 (모든 사람에게 20분). 단단한 벽 · 알 수 없는 바닥: 부서진 뒤 1분 지나면 다시 생김
+export const KEY_OPEN_MS = 20 * 60 * 1000;
+export const keyOpenUntil = (flag) => (typeof G.flags[flag] === 'number' ? G.flags[flag] : 0);
+export const keyOpen = (flag) => keyOpenUntil(flag) > Date.now();
+// 시각이 들어 있는 문은 그 시각까지만 열림
+export function flagOn(k) { const v = G.flags[k]; return typeof v === 'number' ? v > Date.now() : !!v; }
+// 열려 있을 때 문을 지나 안쪽으로 들어간 사람은, 문이 다시 닫혀도 나올 때까지 그 문을 지나갈 수 있음 (갇히지 않게)
+function hasPass(g) { const p = G.player; return !!(p && g.flag && p.gatePass && p.gatePass[g.flag] != null); }
+function gateSide(g, p) {
+  if (!g.box) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [x, y] of g.tiles) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    g.box = { x0, x1: x1 + 1, y0, y1: y1 + 1, cx: (x0 + x1 + 1) / 2, cy: (y0 + y1 + 1) / 2, horiz: x1 - x0 >= y1 - y0 };
+  }
+  const b = g.box;
+  const on = p.x >= b.x0 - 0.4 && p.x <= b.x1 + 0.4 && p.y >= b.y0 - 0.4 && p.y <= b.y1 + 0.4;
+  const near = Math.abs(p.x - b.cx) < 8 && Math.abs(p.y - b.cy) < 8;
+  return { on, near, side: b.horiz ? Math.sign(p.y - b.cy) : Math.sign(p.x - b.cx) };
+}
+function gatePassTick() {
+  const p = G.player;
+  if (!p || !G.map) return;
+  p.gatePass = p.gatePass || {};
+  p._gSide = p._gSide || {};
+  for (const g of G.map.gates) {
+    if (!g.flag || g.need || g.dash) continue;
+    const st = gateSide(g, p), k = g.flag;
+    if (!st.near) { if (!G.flags[k]) delete p._gSide[k]; continue; }
+    if (st.on) { if (p._gSide[k] != null) p._gSide[k + '@'] = p._gSide[k]; continue; }
+    const from = p._gSide[k + '@'];
+    if (from != null && st.side !== from && st.side !== 0) {   // 문을 건넘
+      if (p.gatePass[k] == null) p.gatePass[k] = from;            // 처음 들어감: 들어온 쪽을 기억
+      else if (st.side === p.gatePass[k]) delete p.gatePass[k];  // 들어온 쪽으로 다시 나옴
+    }
+    delete p._gSide[k + '@'];
+    if (st.side !== 0) p._gSide[k] = st.side;
+  }
+}
+function relockTick() {
+  const now = Date.now();
+  for (const b of G.map.bossRooms) {
+    const v = G.flags[b.flag];
+    if (b.relock) {
+      if (v === true) G.flags[b.flag] = now + b.relock * 1000;    // 예전 저장: 1분 뒤 다시 생기게
+      else if (typeof v === 'number' && v <= now) { G.flags[b.flag] = false; notify(b.relockMsg || '부서졌던 길이 다시 막혔어요', '#c8d0e0'); }
+    }
+    if (b.timedKey && b.keyFlag) {
+      const k = G.flags[b.keyFlag];
+      if (k === true || k === 'used' || (typeof k === 'number' && k <= now)) { if (k) G.flags[b.keyFlag] = false; }
+    }
+  }
 }
 
 // 발 높이보다 이만큼 높은 곳까지는 그냥 걸어 오름 (더 높으면 점프)
@@ -190,8 +244,8 @@ function trySpawnBoss(b) {
   if (!b.on || !canSpawn()) return;
   if (G.monsters.some(m => m.src === b && !m.dead)) return;
   if ((G.bossTimers[b.flag] || 0) > Date.now()) return;
-  if (b.once && G.flags[b.flag]) return;                    // 한 번 부수면 끝 (알 수 없는 바닥)
-  if (b.keyFlag && G.flags[b.keyFlag] !== true) return;     // 아틀란티스 관문: 열쇠로 문을 열어야 보스가 나옴
+  if (b.once && G.flags[b.flag]) return;                    // 부서져 있는 동안은 안 나옴 (단단한 벽 · 알 수 없는 바닥은 1분 뒤 다시)
+  if (b.keyFlag && !(b.timedKey ? keyOpen(b.keyFlag) : G.flags[b.keyFlag] === true)) return; // 아틀란티스 관문: 열쇠로 문을 열어야 보스가 나옴
   let key = b.m;
   if (b.worldBoss) { if (!G.flags.worldBossPending) return; key = G.flags.worldBossPending; G.flags.worldBossPending = null; }
   const lv = b.lv[0] + Math.floor(Math.random() * (b.lv[1] - b.lv[0] + 1));
@@ -219,10 +273,11 @@ export function onMonsterDead(m) {
   if (m.boss && m.src) {
     G.bossTimers[m.src.flag] = Date.now() + RESPAWN.boss * 1000;
     if (m.src.opens && !G.flags[m.src.flag]) {
-      G.flags[m.src.flag] = true;
+      G.flags[m.src.flag] = m.src.relock ? Date.now() + m.src.relock * 1000 : true;
+      if (m.src.relock) G.bossTimers[m.src.flag] = G.flags[m.src.flag];
       notify(m.src.openMsg || (m.src.flag === 'gate3' ? '1세계 최종 보스 겨울성의 수호신을 쓰러뜨렸다!' : '다음 문이 열렸다!'), '#ffd24a');
     }
-    if (m.src.keyFlag) G.flags[m.src.keyFlag] = 'used';     // 한 번 잡으면 다시 열쇠가 필요 (문은 나갈 때까지 열려 있음)
+    if (m.src.keyFlag && !m.src.timedKey) G.flags[m.src.keyFlag] = 'used';     // 한 번 잡으면 다시 열쇠가 필요 (문은 나갈 때까지 열려 있음)
   } else if (m.src && G.map.zones.includes(m.src)) {
     G.respawns.push({ zone: m.src, t: G.time + RESPAWN.normal });
   }
@@ -234,9 +289,11 @@ export function updateSpawns(dt) {
     if (G.respawns[i].t <= G.time) { const r = G.respawns.splice(i, 1)[0]; spawnInZone(r.zone, false); }
   }
   updateZones(false);
+  gatePassTick();
   bossCheck -= dt;
   if (bossCheck <= 0) {
     bossCheck = 1;
+    relockTick();
     if (canSpawn()) { worldBossTick(); rareTick(); }
     for (const b of G.map.bossRooms) trySpawnBoss(b); // 플레이어가 방 안에 있어도 15초 지나면 생김
   }
