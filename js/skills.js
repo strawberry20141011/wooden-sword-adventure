@@ -64,10 +64,11 @@ export function gainBook(id, why = '') {
   const p = G.player, S = SKILLS[id];
   if (!S) return;
   p.books[id] = (p.books[id] || 0) + 1;
-  notify(`📘 ${S.icon} ${id} 스킬북을 얻었어요${why ? ' — ' + why : ''} (K 기술 창에서 읽기)`, '#7fe0ff');
+  notify(`📘 ${S.icon} ${id} 스킬북을 얻었어요${why ? ' — ' + why : ''}${knows(id) ? ' (이미 배운 기술이라 거래용)' : ' (K 기술 창에서 읽기)'}`, '#7fe0ff');
   if (G.hooks.bigLoot) G.hooks.bigLoot(`📘 ${id} 스킬북`, '#7fe0ff');
 }
-const tryBook = (id, pct, why) => { const p = G.player; if (!knows(id) && !p.books[id] && Math.random() * 100 < pct) gainBook(id, why); };
+// 스킬북은 이미 배운 기술이어도 떨어짐 (거래용). 읽어서 다시 배우지는 못함
+const tryBook = (id, pct, why) => { if (Math.random() * 100 < pct) gainBook(id, why); };
 
 // ---------- 기술 쓰기 ----------
 export function useSkill(i) {
