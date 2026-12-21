@@ -9,7 +9,7 @@ const BASE_KEY = 'rpg-save-v1';
 const keyOf = () => ON.user ? BASE_KEY + ':' + ON.user.id : BASE_KEY;
 const VERSION = 5; // 5: 사냥터가 하나로 이어진 큰 세계, 2: 위키 검 20개·재료·기술 42개, 3: 보호구·강화석·물약·귀환서 삭제, 사냥터 나눔, 4: 장신구·스폰 자리, 사냥터 연결 새로
 const KEEP = ['lv', 'exp', 'points', 'stats', 'equip', 'bag', 'items', 'mats', 'kills', 'skills', 'slots',
-  'skillUse', 'books', 'tradeBag', 'tradeChange', 'tokens', 'world2Open', 'core', 'coreMp', 'giftT', 'sk', 'starter', 'craft', 'gold', 'area', 'x', 'y', 'hp', 'mp', 'acc', 'spawn', 'relics', 'relicOn', 'tpMark', 'mpStore', 'itemSlots'];
+  'skillUse', 'books', 'tradeBag', 'tradeChange', 'tokens', 'world2Open', 'core', 'coreMp', 'giftT', 'sk', 'starter', 'craft', 'gold', 'area', 'x', 'y', 'hp', 'mp', 'acc', 'spawn', 'relics', 'relicOn', 'tpMark', 'mpStore', 'itemSlots', 'ownerGrant1', 'ownerGrant2'];
 
 export function hasSave() {
   try { return !!localStorage.getItem(keyOf()); } catch { return false; }
