@@ -1,7 +1,8 @@
 // 게임 시작, 화면 전환, 키보드·마우스 입력
-import { PLAYER_BASE, COMBAT, MATERIALS, WEAPONS, expToNext } from './data.js';
+import { PLAYER_BASE, COMBAT, MATERIALS, WEAPONS, MANA_CORE, expToNext } from './data.js';
 import { G } from './state.js';
-import { loadWorld, warpTo, goArea, moveEntity, updateMonsters, updateSpawns, STEP, auraState } from './world.js';
+import { loadWorld, warpTo, goArea, moveEntity, updateMonsters, updateSpawns, STEP, auraState, KEY_OPEN_MS, keyOpenUntil } from './world.js';
+import { joinWorldKeys, leaveWorldKeys, shareKey } from './worldkeys.js';
 import { AREAS, recLevel } from './maps.js';
 import { newPlayer, useConsumable, recalc, gainExp } from './player.js';
 import { basicAttack, dash, updateProjectiles, updatePlayerCombat, revive } from './combat.js';
@@ -33,7 +34,7 @@ resize();
 // ---------- 세계 · 사냥터 ----------
 let bannerTimer = 0;
 G.hooks.onWorld = (m) => { buildArea(m); clearPopups(); };
-G.hooks.onWarp = () => { clearPopups(); G.look.pitch = -0.08; };
+G.hooks.onWarp = () => { clearPopups(); G.look.pitch = -0.08; if (G.player) { G.player.gatePass = {}; G.player._gSide = {}; } };
 // 다른 사냥터로 걸어 들어가면 이름과 권장 레벨을 크게 띄움
 // 아이템을 써서 여는 곳 (알 수 없는 안개 · 아틀란티스 관문 문) / 기술을 파는 사람 (채광의 고수)
 function npcUse(n) {
@@ -47,6 +48,19 @@ function npcUse(n) {
     learn(id, `${n.name}에게 샀어요`);
     return;
   }
+  const area = n.flag && n.flag.startsWith('key_') ? n.flag.slice(4) : null;
+  if (area && AREAS[area] && AREAS[area].timedKey) {
+    // 아틀란티스 관문: 누가 열쇠를 쓰면 모든 사람에게 20분 동안 열림
+    const left = keyOpenUntil(n.flag) - Date.now();
+    if (left > 0) { notify(`${n.name}: 이미 열려 있어요 (${Math.ceil(left / 60000)}분 남음)`, '#c8d0e0'); return; }
+    if (!(p.mats[n.useItem] > 0)) { notify(`${n.name}: ${n.useItem}이(가) 있어야 열려요`, '#ff9a9a'); return; }
+    p.mats[n.useItem]--;
+    G.flags[n.flag] = Date.now() + KEY_OPEN_MS;
+    shareKey(n.flag);
+    notify(n.openMsg, '#9fffb0');
+    save();
+    return;
+  }
   if (G.flags[n.flag]) { notify(`${n.name}: 이미 열려 있어요`, '#c8d0e0'); return; }
   if (!(p.mats[n.useItem] > 0)) { notify(`${n.name}: ${n.useItem}이(가) 있어야 열려요`, '#ff9a9a'); return; }
   p.mats[n.useItem]--;
@@ -57,8 +71,8 @@ function npcUse(n) {
 G.hooks.onZone = (id, prev, quiet) => {
   const A = AREAS[id], b = $('area-banner');
   // 아틀란티스 관문에서 나오면 문이 다시 닫힘 (들어갈 때마다 열쇠 하나)
-  if (prev && AREAS[prev] && AREAS[prev].key && id === AREAS[prev].up) G.flags['key_' + prev] = false;
-  if (prev === 'hongwol' && id !== 'hongwol') G.flags.hongwolWall = false; // 홍월단: 나가면 단단한 벽이 다시 막음
+  if (prev && AREAS[prev] && AREAS[prev].key && !AREAS[prev].timedKey && id === AREAS[prev].up) G.flags['key_' + prev] = false;
+  // 단단한 벽 · 알 수 없는 바닥: 부서진 뒤 1분 지나면 다시 생김 (world.js relockTick)
   if (prev === 'palace') G.flags.palaceCharm = false; // 수장의 궁전: 나가면 부적도 다시 받을 수 있음 (용력석을 또 넣어야 함)
   const lvs = [...(A.zones || []), ...(A.rooms || []), ...(A.boss ? [A.boss] : [])].map(z => recLevel(z.m));
   const rec = lvs.length ? Math.min(...lvs) : 0;
@@ -359,6 +373,7 @@ function showTitle() {
   leaveLobby();
   netLeave();
   leaveChat();
+  leaveWorldKeys();
   save();
   $('hud').classList.add('hidden');
   $('lock-hint').classList.add('hidden');
@@ -422,6 +437,23 @@ if (ON.enabled) {
     .catch((e) => { console.warn(e); $('auth-msg').textContent = '서버에 연결하지 못했어요'; });
 }
 
+// 주인 계정 한 번만: Lv 130 · 마나 코어 Lv 50 · 가장 좋은 검 (망각의 집행자 품질 100 +35)
+function ownerGrant(p) {
+  if (p.ownerGrant1) return;
+  p.ownerGrant1 = true;
+  while (p.lv < 130) { p.lv++; p.points += PLAYER_BASE.pointsPerLevel; }
+  p.exp = 0;
+  const coreLv = (p.core && p.core.lv) || 0;
+  if (coreLv < 50) { p.points += (50 - coreLv) * MANA_CORE.points; p.core = { lv: 50, exp: 0 }; }
+  const best = WEAPONS.reduce((bi, w, i) => (w.type !== 'pick' && w.max > WEAPONS[bi].max ? i : bi), 0);
+  if (p.equip.weapon) p.bag.push(p.equip.weapon);
+  p.equip.weapon = Object.assign(makeWeapon(best, 100), { plus: 35 });
+  recalc(p);
+  p.hp = p.maxHp; p.mp = p.maxMp;
+  setTimeout(() => notify(`👑 주인 계정 선물: Lv 130 · 마나 코어 Lv 50 · ${WEAPONS[best].name} [품질 100] +35 (원래 검은 가방에) — 스탯 포인트를 찍어 주세요 (C)`, '#ffd24a'), 1000);
+  save();
+}
+
 function startGame(fromSave) {
   const data = fromSave ? load() : null;
   if (data) {
@@ -440,7 +472,8 @@ function startGame(fromSave) {
   if (p.fixSpawn) { const sp = G.map.spawnPts.find(s => s.area === p.fixSpawn); if (sp) p.spawn = { area: sp.area, x: sp.x, y: sp.y + 1.6 }; delete p.fixSpawn; }
   if (data && p.x != null) warpTo(p.x, p.y); else warpTo(st.x, st.y);
   raidOnStart();
-  if (ON.user) { joinLobby(); joinChat(); } // 접속한 사람 목록 (사람끼리 거래), 채팅
+  if (ON.user) { joinLobby(); joinChat(); joinWorldKeys(); } // 접속한 사람 목록 (사람끼리 거래), 채팅, 함께 열리는 관문
+  if (ON.user && ON.owner) ownerGrant(p);
   if (data) setTimeout(claimTradeBag, 1200); // 예전 보관함 물건 → 가방
   if (p.area === 'village' && !data) p.aim = -Math.PI / 2;
   if (!data) setTimeout(() => notify('안내인 하루에게 가서 F를 눌러 보세요!', '#9fffb0'), 1500);

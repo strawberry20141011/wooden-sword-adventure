@@ -169,10 +169,11 @@ export const AREAS = {
       { m: 'pinkClam', lv: [95, 100], x: [0.04, 0.96], y: [0.52, 0.98], n: 14, axis: 'x-' },
     ],
   },
-  atlDeep: { name: '해저', theme: 'sea', world: 2, w: 80, h: 44, base: -24, under: true, boss: { m: 'owen', lv: [95, 95] } },
-  atlGate1: { name: '아틀란티스 1관문', theme: 'sea', world: 2, w: 56, h: 40, base: -32, under: true, boss: { m: 'brachion', lv: [100, 100] }, key: '1관문 열쇠', up: 'atlDeep' },
-  atlGate2: { name: '아틀란티스 2관문', theme: 'sea', world: 2, w: 56, h: 40, base: -40, under: true, boss: { m: 'scala', lv: [105, 105] }, key: '2관문 열쇠', up: 'atlGate1' },
-  atlGate3: { name: '아틀란티스 3관문', theme: 'sea', world: 2, w: 60, h: 44, base: -48, under: true, boss: { m: 'poseidon', lv: [107, 107] }, key: '3관문 열쇠', up: 'atlGate2' },
+  atlDeep: { name: '해저', theme: 'sea', world: 2, w: 140, h: 44, base: -24, under: true, boss: { m: 'owen', lv: [95, 95] } },
+  // 1·2·3관문은 해저에서 따로따로 들어감 (앞 관문을 안 깨도 됨). 열쇠를 누가 쓰면 모든 사람에게 20분 동안 열림
+  atlGate1: { name: '아틀란티스 1관문', theme: 'sea', world: 2, w: 38, h: 40, base: -32, under: true, boss: { m: 'brachion', lv: [100, 100] }, key: '1관문 열쇠', up: 'atlDeep', timedKey: true },
+  atlGate2: { name: '아틀란티스 2관문', theme: 'sea', world: 2, w: 38, h: 40, base: -32, under: true, boss: { m: 'scala', lv: [105, 105] }, key: '2관문 열쇠', up: 'atlDeep', timedKey: true },
+  atlGate3: { name: '아틀란티스 3관문', theme: 'sea', world: 2, w: 38, h: 40, base: -32, under: true, boss: { m: 'poseidon', lv: [107, 107] }, key: '3관문 열쇠', up: 'atlDeep', timedKey: true },
   atlMine: {
     name: '아틀란티스 광산', theme: 'mine', world: 2, w: 80, h: 44, base: -24, under: true,
     zones: [
@@ -506,14 +507,14 @@ function seaGate(m, rng, id, prev, next, glow) {
   for (let x = cx - 2; x <= cx + 1; x++) { m.set(x, R.y0 - 1, T.GATE); gt.push([x, R.y0 - 1]); }
   m.gates.push({ tiles: gt, flag: 'key_' + id });
   m.npcs.push({ id: 'key_' + id, name: A.name + ' 문', x: cx + 3.5, y: R.y0 - 2.5, color: '#4ae0c8', useItem: A.key, flag: 'key_' + id,
-    openMsg: `${A.key}로 ${A.name} 문을 열었어요! (나갔다 오면 다시 닫혀요)` });
+    openMsg: A.timedKey ? `${A.key}로 ${A.name} 문을 열었어요! 모든 사람에게 20분 동안 열려 있어요` : `${A.key}로 ${A.name} 문을 열었어요! (나갔다 오면 다시 닫혀요)` });
   m.labels.push({ x: cx + 0.5, y: R.y0 - 4, text: `${A.name} (${A.key} 필요)` });
   if (next) {
     for (let x = 1; x < W - 1; x++) m.set(x, R.y1 + 1, T.WALL);
     fillRect(m, cx - 2, R.y1 + 1, cx + 1, H - 2, T.FLOOR, P.BRICK);
   }
   fillRect(m, R.x0, R.y0, R.x1, R.y1, null, P.ABYSS);
-  m.bossRooms.push({ ...A.boss, rect: R, cx: cx + 0.5, cy: (R.y0 + R.y1) / 2 + 0.5, flag: 'boss_' + id, keyFlag: 'key_' + id });
+  m.bossRooms.push({ ...A.boss, rect: R, cx: cx + 0.5, cy: (R.y0 + R.y1) / 2 + 0.5, flag: 'boss_' + id, keyFlag: 'key_' + id, timedKey: !!A.timedKey });
   for (const [x, y] of [[R.x0 + 2, R.y0 + 2], [R.x1 - 2, R.y0 + 2], [R.x0 + 2, R.y1 - 2], [R.x1 - 2, R.y1 - 2]]) { m.block(x, y); m.props.push({ type: 'darkBrazier', x: x + 0.5, y: y + 0.5, blue: true }); }
   m.props.push({ type: 'stage', x: cx + 0.5, y: (R.y0 + R.y1) / 2 + 0.5, r: 6, glow });
   return { start: { x: cx, y: 2 }, rough: 0 };
@@ -848,8 +849,8 @@ const SETUP = {
     for (let y = 5; y <= 8; y++) for (const x of [103, 104]) { m.set(x, y, T.GATE); seal.push([x, y]); }
     m.gates.push({ tiles: seal, flag: 'oblivionOpen', bars: false });
     m.props.push({ type: 'sealRock', x: 104, y: 7, flag: 'oblivionOpen' });
-    m.bossRooms.push({ m: 'unknownFloor', lv: [110, 110], rect: { x0: 93, y0: 3, x1: 102, y1: 10 }, cx: 98, cy: 7, flag: 'oblivionOpen', opens: true, once: true,
-      openMsg: '알 수 없는 바닥이 부서졌다! 아래로 잊혀진 동굴 길이 열렸어요' });
+    m.bossRooms.push({ m: 'unknownFloor', lv: [110, 110], rect: { x0: 93, y0: 3, x1: 102, y1: 10 }, cx: 98, cy: 7, flag: 'oblivionOpen', opens: true, once: true, relock: 60,
+      openMsg: '알 수 없는 바닥이 부서졌다! 아래로 잊혀진 동굴 길이 열렸어요 (1분 뒤 다시 생겨요)' });
     hill(m, 24, 9, 7, 2); hill(m, 60, 36, 8, 2.25); hill(m, 74, 8, 6, 1.75); hill(m, 40, 38, 6, 1.5);
     const caps = ['#4ad8ff', '#c06aff', '#ff6ac8', '#6aff9a'];
     const list = [];
@@ -1057,14 +1058,19 @@ const SETUP = {
     m.labels.push({ x: cx + 0.5, y: H - 4, text: '↓ 구멍 (관문)' });
     return { start: { x: W - 3, y: my }, rough: 5, keep: (x, y) => Math.abs(y - my) < 4 || Math.abs(x - cx) < 4 || x > W - 14 };
   },
-  // ---------------- 해저: 구멍 아래 넓은 바닥. 왼쪽 방에 해저 감시자 오웬, 아래로 1관문, 오른쪽 광산 ----------------
+  // ---------------- 해저: 구멍 아래 넓은 바닥. 왼쪽 방에 해저 감시자 오웬, 아래로 1·2·3관문이 따로따로, 오른쪽 광산 ----------------
   atlDeep(m, rng) {
-    const W = m.w, H = m.h, cx = 50, my = 22;
+    const W = m.w, H = m.h, cx = 50, my = 22, GX = [40, 82, 124];
     door(m, 'T', cx, 'atlantis');
-    door(m, 'B', cx, 'atlGate1');
+    GX.forEach((x, i) => door(m, 'B', x, 'atlGate' + (i + 1)));
     door(m, 'R', my, 'atlMine');
-    fillRect(m, cx - 2, 1, cx + 1, H - 2, null, P.BRICK);
-    fillRect(m, cx, my - 2, W - 2, my + 1, null, P.BRICK);
+    fillRect(m, cx - 2, 1, cx + 1, my + 1, null, P.BRICK);
+    fillRect(m, 34, my - 2, W - 2, my + 1, null, P.BRICK);
+    GX.forEach((x, i) => {
+      fillRect(m, x - 2, my, x + 1, H - 2, null, P.BRICK);
+      m.labels.push({ x: x + 0.5, y: H - 4, text: `↓ ${i + 1}관문` });
+      for (const s of [-4, 3]) { m.block(x + s, H - 6); m.props.push({ type: 'darkBrazier', x: x + s + 0.5, y: H - 5.5, blue: true }); }
+    });
     // 오웬의 방 (왼쪽, 벽 + 오른쪽 입구)
     const R = { x0: 2, y0: 4, x1: 30, y1: H - 5 };
     for (let y = R.y0 - 1; y <= R.y1 + 1; y++) m.set(R.x1 + 1, y, T.WALL);
@@ -1077,12 +1083,12 @@ const SETUP = {
     const co = [];
     for (let k = 0; k < 16; k++) co.push([34 + rng() * (W - 38), 3 + rng() * (H - 6), { s: 0.6 + rng() * 0.7, color: ['#ff6a8a', '#c06aff', '#4ae0c8'][k % 3], rot: rng() * 6 }]);
     placeAll(m, 'coral', co, 2, 2);
-    m.labels.push({ x: cx + 0.5, y: H - 4, text: '↓ 1관문' }); m.labels.push({ x: W - 8, y: my - 3.5, text: '광산 →' });
+    m.labels.push({ x: W - 8, y: my - 3.5, text: '광산 →' });
     return { start: { x: cx, y: 2 }, rough: 0 };
   },
-  atlGate1(m, rng) { return seaGate(m, rng, 'atlGate1', 'atlDeep', 'atlGate2', '#c83a2a'); },
-  atlGate2(m, rng) { return seaGate(m, rng, 'atlGate2', 'atlGate1', 'atlGate3', '#1a6ab0'); },
-  atlGate3(m, rng) { return seaGate(m, rng, 'atlGate3', 'atlGate2', null, '#ffd24a'); },
+  atlGate1(m, rng) { return seaGate(m, rng, 'atlGate1', 'atlDeep', null, '#c83a2a'); },
+  atlGate2(m, rng) { return seaGate(m, rng, 'atlGate2', 'atlDeep', null, '#1a6ab0'); },
+  atlGate3(m, rng) { return seaGate(m, rng, 'atlGate3', 'atlDeep', null, '#ffd24a'); },
   // ---------------- 아틀란티스 광산 ----------------
   atlMine(m, rng) {
     const W = m.w, H = m.h, my = 22;
@@ -1243,8 +1249,8 @@ const SETUP = {
     const gt = [];
     for (let x = cx - 3; x <= cx + 2; x++) { m.set(x, wy, T.GATE); gt.push([x, wy]); }
     m.gates.push({ tiles: gt, flag: 'hongwolWall', bars: false });
-    m.bossRooms.push({ m: 'hardWall', lv: [80, 80], rect: { x0: cx - 3, y0: wy, x1: cx + 2, y1: wy }, cx, cy: wy + 0.5, flag: 'hongwolWall', opens: true, once: true,
-      openMsg: '단단한 벽이 부서졌다! 홍월단으로 가는 길이 열렸어요 (나갔다 오면 다시 막혀요)' });
+    m.bossRooms.push({ m: 'hardWall', lv: [80, 80], rect: { x0: cx - 3, y0: wy, x1: cx + 2, y1: wy }, cx, cy: wy + 0.5, flag: 'hongwolWall', opens: true, once: true, relock: 60,
+      openMsg: '단단한 벽이 부서졌다! 홍월단으로 가는 길이 열렸어요 (1분 뒤 다시 생겨요)' });
     // 마당
     fillRect(m, 3, wy + 1, W - 4, H - 3, T.FLOOR);
     fillRect(m, cx - 3, wy + 1, cx + 2, wy + 7, null, P.STONE);
@@ -1528,8 +1534,8 @@ function buildWorld() {
     w2.atlDeep = place(w2, L, 'atlantis', 'atlDeep', 24);
     w2.atlMine = place(w2, L, 'atlDeep', 'atlMine', 8);
     w2.atlGate1 = place(w2, L, 'atlDeep', 'atlGate1', 20);
-    w2.atlGate2 = place(w2, L, 'atlGate1', 'atlGate2', 20);
-    w2.atlGate3 = place(w2, L, 'atlGate2', 'atlGate3', 20);
+    w2.atlGate2 = place(w2, L, 'atlDeep', 'atlGate2', 20);
+    w2.atlGate3 = place(w2, L, 'atlDeep', 'atlGate3', 20);
     w2.sakuraMark = { x: w2.atlGate3.x + 120, y: w2.atlGate3.y }; // 길로 잇지 않음: 파라다이스 구석에서 F로 들어감
     w2.forgottenCave = place(w2, L, 'mushroom', 'forgottenCave', 36);
     w2.oblivion = place(w2, L, 'forgottenCave', 'oblivion', 28);
@@ -1605,7 +1611,7 @@ function buildWorld() {
   // 길목 잇기: 두 길목 사이 빈 칸을 길로 파고, 높이는 천천히 바뀜 (계단·오르막)
   const PAIRS = [['village', 'field'], ['field', 'desert'], ['desert', 'glacier'], ['glacier', 'winter'], ['winter', 'castle'], ['desert', 'maple'], ['maple', 'dojo'], ['dojo', 'hongwol'],
     ['lunaHall', 'luna'], ['luna', 'royal'], ['luna', 'darkland'], ['darkland', 'paradise'], ['paradise', 'cheongak'], ['darkland', 'blizzard'], ['blizzard', 'fallenRuins'], ['blizzard', 'watchFort'], ['darkland', 'mushroom'], ['mushroom', 'ruins'],
-    ['paradise', 'cliffMine'], ['lunaHall', 'unknownLake'], ['unknownLake', 'atlantis'], ['atlantis', 'atlDeep'], ['atlDeep', 'atlMine'], ['atlDeep', 'atlGate1'], ['atlGate1', 'atlGate2'], ['atlGate2', 'atlGate3'], ['mushroom', 'forgottenCave'], ['forgottenCave', 'oblivion'], ['oblivion', 'silence'], ['silence', 'throne'], ['oblivion', 'abandonedMine'], ['cheongak', 'palace'], ['cheongak', 'silentParadise']];
+    ['paradise', 'cliffMine'], ['lunaHall', 'unknownLake'], ['unknownLake', 'atlantis'], ['atlantis', 'atlDeep'], ['atlDeep', 'atlMine'], ['atlDeep', 'atlGate1'], ['atlDeep', 'atlGate2'], ['atlDeep', 'atlGate3'], ['mushroom', 'forgottenCave'], ['forgottenCave', 'oblivion'], ['oblivion', 'silence'], ['silence', 'throne'], ['oblivion', 'abandonedMine'], ['cheongak', 'palace'], ['cheongak', 'silentParadise']];
   const edgeOf = (id, d) => {
     const p = pos[id], a = L[id];
     if (d.side === 'L') return { x: p.x, y: p.y + d.a };
@@ -1714,7 +1720,7 @@ function buildWorld() {
   m.raidCenter = Object.fromEntries(AREA_IDS.filter(id => AREAS[id].instance).map(id => [id, { x: pos[id].x + L[id].center.x + 0.5, y: pos[id].y + L[id].center.y + 0.5 }]));
   for (const [id, from] of [['field', 'village'], ['desert', 'field'], ['glacier', 'desert'], ['winter', 'glacier'], ['castle', 'winter'], ['maple', 'desert'], ['dojo', 'maple'], ['hongwol', 'dojo'],
     ['luna', 'lunaHall'], ['royal', 'luna'], ['darkland', 'luna'], ['paradise', 'darkland'], ['cheongak', 'paradise'], ['blizzard', 'darkland'], ['fallenRuins', 'blizzard'], ['watchFort', 'blizzard'], ['mushroom', 'darkland'], ['ruins', 'mushroom'],
-    ['cliffMine', 'paradise'], ['unknownLake', 'lunaHall'], ['atlantis', 'unknownLake'], ['atlDeep', 'atlantis'], ['atlMine', 'atlDeep'], ['atlGate1', 'atlDeep'], ['atlGate2', 'atlGate1'], ['atlGate3', 'atlGate2'],
+    ['cliffMine', 'paradise'], ['unknownLake', 'lunaHall'], ['atlantis', 'unknownLake'], ['atlDeep', 'atlantis'], ['atlMine', 'atlDeep'], ['atlGate1', 'atlDeep'], ['atlGate2', 'atlDeep'], ['atlGate3', 'atlDeep'],
     ['forgottenCave', 'mushroom'], ['oblivion', 'forgottenCave'], ['silence', 'oblivion'], ['throne', 'silence'], ['abandonedMine', 'oblivion'], ['palace', 'cheongak'], ['silentParadise', 'cheongak']]) m.starts[id] = inside(id, L[id].doors[from]);
   // 2세계 도착 자리: 루나아크 회관 차원문 앞
   m.starts.lunaHall = { x: pos.lunaHall.x + L.lunaHall.start.x + 0.5, y: pos.lunaHall.y + L.lunaHall.start.y + 0.5 };

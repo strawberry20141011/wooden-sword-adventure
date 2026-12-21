@@ -114,18 +114,24 @@ export function drawOverlay(dt) {
   for (const b of m.bossRooms) {
     if (!b.on || Math.hypot(b.cx - p.x, b.cy - p.y) > 30) continue;
     if (G.monsters.some(x => x.src === b && !x.dead)) continue;
-    if (b.once && G.flags[b.flag]) continue;
+    if (b.once && G.flags[b.flag] && !b.relock) continue;
     let left = Math.ceil(((G.bossTimers[b.flag] || 0) - now) / 1000), name = MONSTERS[b.m]?.name || '보스';
     if (b.worldBoss) {
       if (G.flags.worldBossPending) left = 1;
       else { left = Math.ceil(((G.flags.worldBossNext || now) - now) / 1000); name = '월드 보스'; }
     }
+    if (b.relock && typeof G.flags[b.flag] === 'number') { left = Math.ceil((G.flags[b.flag] - now) / 1000); }
+    if (b.timedKey) {
+      const until = typeof G.flags[b.keyFlag] === 'number' ? G.flags[b.keyFlag] : 0, s1 = toScreen(b.cx, 2.4, b.cy);
+      if (until > now && s1) text(`🔓 문이 열려 있어요 — ${clock(Math.ceil((until - now) / 1000))} 남음`, s1.x, s1.y + 22, '#9fffb0', 14);
+      if (until <= now) { if (s1) text(`🔒 ${name} — 열쇠로 문을 열면 나와요 (모두에게 20분)`, s1.x, s1.y, '#cfe6ff', 14); continue; }
+    }
     if (left <= 0) continue;
-    if (b.keyFlag && G.flags[b.keyFlag] !== true) { const s0 = toScreen(b.cx, 2.4, b.cy); if (s0) text(`🔒 ${name} — 열쇠로 문을 열면 나와요`, s0.x, s0.y, '#cfe6ff', 14); continue; }
+    if (b.keyFlag && !b.timedKey && G.flags[b.keyFlag] !== true) { const s0 = toScreen(b.cx, 2.4, b.cy); if (s0) text(`🔒 ${name} — 열쇠로 문을 열면 나와요`, s0.x, s0.y, '#cfe6ff', 14); continue; }
     const s = toScreen(b.cx, 2.4, b.cy);
     if (s) {
       text(name, s.x, s.y - 18, '#ffd0a0', 14);
-      text(`⏳ 리스폰까지 ${clock(left)}`, s.x, s.y, '#ffe14a', 18);
+      text(b.relock ? `⏳ 다시 생기기까지 ${clock(left)}` : `⏳ 리스폰까지 ${clock(left)}`, s.x, s.y, '#ffe14a', 18);
     }
   }
   // 잠긴 관문
