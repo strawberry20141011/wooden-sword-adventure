@@ -399,17 +399,20 @@ export function updateMonsters(dt) {
 
     const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy);
     const alive = !p.dead;
-    const aggro = alive && (m.boss ? inRect(m.room, p.x, p.y, 0.3) : d < (m.provoked > 0 ? 14 : 7));
+    if (m.provoked > 0) m.angry = true;  // 주민(peaceful): 한 번 맞으면 그때부터 덤빔
+    const calmNow = m.def.peaceful && !m.angry;
+    const aggro = alive && !calmNow && (m.boss ? inRect(m.room, p.x, p.y, 0.3) : d < (m.provoked > 0 ? 14 : 7));
     const range = m.r + p.r + 0.45;
     // 대사 (위키 「평상/전투 시 대사」): 나를 알아챘을 때, 그 뒤로 가끔
     if (m.say) { m.say.t -= dt; if (m.say.t <= 0) m.say = null; }
     if (m.def.talk) {
       m.talkCd = (m.talkCd ?? 0) - dt;
-      if (aggro && (!m.wasAggro || m.talkCd <= 0) && (m.boss || d < 9)) {
+      const near = aggro || (calmNow && alive && d < 7); // 주민은 안 덤벼도 옆에 가면 말함
+      if (near && (!m.wasAggro || m.talkCd <= 0) && (m.boss || d < 9)) {
         m.say = { txt: m.def.talk[Math.floor(Math.random() * m.def.talk.length)], t: 3.2 };
         m.talkCd = 9 + Math.random() * 7;
       }
-      m.wasAggro = aggro;
+      m.wasAggro = near;
     }
 
     if (m.state === 'windup') {

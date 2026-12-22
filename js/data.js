@@ -435,11 +435,11 @@ export const MONSTERS = {
   // talk: 위키 「평상/전투 시 대사」, noExp: 위키 「경험치를 주지 않는다」, wdrops: 무기 드랍 (위키 「무기」)
   sporeling:    { skills: ['sporeBox'], name: '포자링',       look: 'sporeling',   color: '#c86a8a', hpFix: 100000,  atk: 1.0, def: 0,   speed: 2.2, size: 0.5,
                   drops: [['맹독', 100, 1, 2]] },
-  citizenBrown: { name: '갈색 옷 주민', look: 'citizen', color: '#7a5434', hpFix: 250000,  atk: 0.9, def: 0,   speed: 2.6, size: 0.45, noExp: true,
+  citizenBrown: { name: '갈색 옷 주민', look: 'citizen', color: '#7a5434', hpFix: 250000,  atk: 0.9, def: 0,   speed: 2.6, size: 0.45, noExp: true, peaceful: true,
                   talk: ['그러니까 ㅋㅋ', '힘도 제대로 못쓰겠네ㅋㅋ', '하핳 1차원 하층민들이네?'], drops: [['마나석', 25, 1, 1]] },
-  citizenBlue:  { name: '파란 옷 주민', look: 'citizen', color: '#2f5aa8', hpFix: 550000,  atk: 1.0, def: 0,   speed: 2.6, size: 0.45, noExp: true,
+  citizenBlue:  { name: '파란 옷 주민', look: 'citizen', color: '#2f5aa8', hpFix: 550000,  atk: 1.0, def: 0,   speed: 2.6, size: 0.45, noExp: true, peaceful: true,
                   talk: ['후 봐라 나도 이제 코어 레벨 3이다!', '나도 기사단장님 처럼 멋있는 사람이 될 수있으면 좋겠다', '하층민 따위가 우릴? 이길 수 있겠냐? ㅋㅋㅋ'], drops: [['마나석', 35, 1, 1]] },
-  citizenKnight:{ name: '기사 주민',    look: 'citizen', color: '#9aa4b4', hpFix: 875000,  atk: 1.1, def: 0,   speed: 2.6, size: 0.47, noExp: true, knight: true,
+  citizenKnight:{ name: '기사 주민',    look: 'citizen', color: '#9aa4b4', hpFix: 875000,  atk: 1.1, def: 0,   speed: 2.6, size: 0.47, noExp: true, peaceful: true, knight: true,
                   talk: ['꼴 보기 싫은.. 하층민들', '우리 성에 요즘 1차원 찌끄레기들이 들어왔어..', '나도 열심히 해서 꼭 단장이 될거라고!'], drops: [['마나석', 50, 1, 1]] },
   darkLeader:   { name: '다크 기사단장', look: 'darkKnight', color: '#1c1a26', glow: '#b02aff', hpFix: 1250000, atk: 1.9, def: 0, speed: 2.6, size: 1.0, boss: true, exp: 16, leader: true,
                   skills: ['iljeom', 'heavySwing'], // 위키 패턴: 일점 집중(앞으로 찌름, 대쉬로 피함) · 강하게 휘두르기(앞을 크게 벰, 뒤로 가거나 대쉬로 피함)
