@@ -33,9 +33,9 @@ const SENER_TALK = ['이 끝없는 황금빛 모래 아래, 너와 같은 어리
 // 바샤크 레이드 (영상 「신규 기억 레이드 가이드」): 1세계에서 기억의 수정[고블린]을 쓰면 「[기억의 던전] - 고블린 둥지」가 열림
 export const GOBLIN_LV = 125;
 export const GOBLIN_KEY = '기억의 수정[고블린]';
-// 레이드는 시간제 (사용자): 10분 안에 깨야 하고, 죽으면 1분 뒤 레이드 방에서 다시 일어남 (시간은 계속 흐름)
+// 레이드는 시간제 (사용자): 10분 안에 깨야 하고, 죽으면 타이머가 1분 깎이고 바로 레이드 방에서 다시 일어남
 const RAID_TIME = 600;
-const RAID_REVIVE = 60;
+const DEATH_COST = 60;
 // 영상: 한 번 깼을 때 받은 것
 const GOBLIN_LOOT = [['메모리 코어', 72], ['공간 티끌', 1590], ['마력 핵', 1], ['고블린 피', 37858], ['고블린 코어', 29], ['태초의 빛', 3], ['태초의 광물', 3], ['태초의 전기', 3]];
 
@@ -80,7 +80,7 @@ export function enterLava() {
   const p = G.player;
   p.mats[LAVA_TICKET]--;
   start({ type: 'lava', area: 'raidLava', phase: 0, wait: 2, sqT: 4, gobT: 12, boss: null, time: RAID_TIME });
-  notify('🔥 용암동굴 레이드 시작! 10분 안에 용암의 화신을 쓰러뜨리세요 (죽으면 1분 뒤 다시 일어나요)', '#ffb070');
+  notify('🔥 용암동굴 레이드 시작! 10분 안에 용암의 화신을 쓰러뜨리세요 (죽으면 타이머 1분이 깎이고 다시 일어나요)', '#ffb070');
   return true;
 }
 
@@ -144,14 +144,21 @@ export function leaveRaid(msg, color = '#ffe9a0') {
   showUi();
   if (msg) notify(msg, color);
   const p = G.player;
-  if (p.dead && r.deadT > 0) { p.dead = false; p.st = {}; p.hp = p.maxHp; p.mp = p.maxMp; } // 레이드: 쓰러져 기다리는 중에 끝나면 일으켜서 마을로
   if (!p.dead) warpTo(G.map.starts.village.x, G.map.starts.village.y);
 }
 // 죽으면 레이드 실패 (티켓은 이미 썼음)
 export function raidOnDeath() {
   const r = G.raid;
   if (!r) return false;
-  if (r.type !== 'rush' && r.time > 0) { r.deadT = RAID_REVIVE; r.deaths = (r.deaths || 0) + 1; notify(`💀 쓰러졌어요… ${RAID_REVIVE}초 뒤에 다시 일어나요 (시간은 계속 흘러요)`, '#ff9a9a'); return true; }
+  if (r.type !== 'rush' && r.time != null) {
+    r.time -= DEATH_COST; r.deaths = (r.deaths || 0) + 1;
+    const p = G.player;
+    if (r.time <= 0) { p.dead = false; p.st = {}; p.hp = p.maxHp; p.mp = p.maxMp; leaveRaid(`💀 쓰러졌어요… 남은 시간이 없어서 ${RAID_NAME[r.type]} 실패`, '#ff9a9a'); return true; }
+    const c = center(r.area);
+    p.dead = false; p.st = {}; p.hp = p.maxHp; p.mp = p.maxMp; warpTo(c.x, c.y + 6); p.invuln = 2;
+    notify(`💀 쓰러졌어요! 타이머 1분이 깎이고 다시 일어났어요 (남은 시간 ${clock(r.time)})`, '#ff9a9a');
+    return true;
+  }
   leaveRaid(r.type === 'rush' ? `💀 보스 러시 끝 — 토큰 ${r.got}개를 얻었어요` : r.type === 'desert' || r.type === 'goblin' ? '💀 레이드 실패… (기억의 수정은 없어졌어요)' : r.type === 'winter' ? '💀 겨울성 레이드 실패… (티켓은 없어졌어요)' : '💀 용암동굴 레이드 실패… (티켓은 없어졌어요)', '#ff9a9a');
 }
 // 레이드 방에서 저장된 채로 다시 켜면 루나마을로
@@ -168,11 +175,6 @@ export function updateRaid(dt) {
   if (r.time != null && !raidCleared(r)) {
     r.time -= dt;
     if (r.time <= 0) { leaveRaid(`⏰ 10분이 지났어요… ${RAID_NAME[r.type]} 실패 (${r.type === 'desert' || r.type === 'goblin' ? '기억의 수정' : '티켓'}은 없어졌어요)`, '#ff9a9a'); return; }
-  }
-  if (r.deadT > 0) {
-    const p = G.player;
-    r.deadT -= dt;
-    if (r.deadT <= 0) { const c = center(r.area); p.dead = false; p.st = {}; p.hp = p.maxHp; p.mp = p.maxMp; warpTo(c.x, c.y + 6); p.invuln = 2; notify('다시 일어났어요!', '#9fffb0'); }
   }
   if (r.wait > 0) { r.wait -= dt; if (r.wait <= 0) spawnNext(r); }
   if (r.type === 'lava') lavaTick(r, dt);
@@ -473,7 +475,7 @@ function updateUi() {
     ui.fog.style.opacity = Math.min(0.85, r.smoke * 0.32);
   } else if (r.type === 'goblin') {
     const m = r.alive[0], mm = Math.max(0, Math.ceil(r.time));
-    t = `🟢 바샤크 레이드 ${Math.floor(mm / 60)}:${String(mm % 60).padStart(2, '0')}${m && !m.dead ? ` · ${m.bashak2 ? '2페이즈' : '1페이즈'} · 바샤크 ${Math.max(0, Math.ceil(m.hp)).toLocaleString()}` : r.stage >= 2 ? ' · 클리어!' : ''}${r.deadT > 0 ? ` · 💀 ${Math.ceil(r.deadT)}초 뒤 부활` : ''}`;
+    t = `🟢 바샤크 레이드 ${Math.floor(mm / 60)}:${String(mm % 60).padStart(2, '0')}${m && !m.dead ? ` · ${m.bashak2 ? '2페이즈' : '1페이즈'} · 바샤크 ${Math.max(0, Math.ceil(m.hp)).toLocaleString()}` : r.stage >= 2 ? ' · 클리어!' : ''}${r.deaths ? ` · 💀 ${r.deaths}번 (−${r.deaths}분)` : ''}`;
   } else if (r.type === 'winter') {
     const names = { mobs: '얼음 몹', guard: '호위무사 얼어붙은 핏빛', queen: '겨울 여왕' };
     const k = WINTER_STAGES[r.stage], mm = Math.max(0, Math.ceil(r.time));
@@ -488,7 +490,7 @@ function updateUi() {
     const b = r.boss;
     t = `🔥 용암동굴 레이드 ${clock(r.time)} · ${r.phase === 2 ? '2페이즈 (마나 재생 크게 감소)' : r.phase === 3 ? '클리어!' : '1페이즈'}${b && !b.dead ? ` · 용암의 화신 ${Math.max(0, Math.ceil(b.hp)).toLocaleString()} / ${b.maxHp.toLocaleString()}` : ''}`;
   }
-  if (r.type !== 'rush' && r.type !== 'goblin' && r.deadT > 0) t += ` · 💀 ${Math.ceil(r.deadT)}초 뒤 부활`;
+  if (r.type !== 'rush' && r.type !== 'goblin' && r.deaths) t += ` · 💀 ${r.deaths}번 (−${r.deaths}분)`;
   if (ui.txt.textContent !== t) ui.txt.textContent = t;
 }
 export function inRaidRoom() { const r = G.raid; return !!r && inRect(room(r.area), G.player.x, G.player.y); }
