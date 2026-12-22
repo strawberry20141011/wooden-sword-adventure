@@ -263,10 +263,10 @@ export const CRAFTS2 = [
   { out: '텔레포트 기록서', item: 'tpBook', gold: 50000, mats: { '철': 500, '다이아몬드': 15, '마나석': 1 } },
   { out: '텔레포터', item: 'tp', gold: 7500, mats: { '금': 25, '고블린 코어': 3 } },
   { out: '텔레포트 기록서+', item: 'tpBookPlus', gold: 100000000, mats: { '공간 티끌': 30000, '용력석': 3 }, items: { tpBook: 1 } },
-  { out: '용암 레이드 티켓', gold: 10000, mats: { '가죽': 3, '다이아몬드': 1, '마그마 코어': 1 } },
-  { out: '겨울 여왕 레이드 티켓', gold: 100000, mats: { '털가죽': 15, '늑대 이빨': 22, '조화석': 1, '프로스티 정수': 10 } },
-  { out: '기억의 수정[고블린]', gold: 25000000, mats: { '고블린 코어': 100, '기억의 파편': 5 } },
-  { out: '기억의 수정[사막]', gold: 25000000, mats: { '데저트 코어': 80, '기억의 파편': 6 } }, // 영상 (사막 레이드 솔로 클리어)
+  { out: '용암 레이드 티켓', ticket: true, gold: 10000, mats: { '가죽': 3, '다이아몬드': 1, '마그마 코어': 1 } },
+  { out: '겨울 여왕 레이드 티켓', ticket: true, gold: 100000, mats: { '털가죽': 15, '늑대 이빨': 22, '조화석': 1, '프로스티 정수': 10 } },
+  { out: '기억의 수정[고블린]', ticket: true, gold: 25000000, mats: { '고블린 코어': 100, '기억의 파편': 5 } },
+  { out: '기억의 수정[사막]', ticket: true, gold: 25000000, mats: { '데저트 코어': 80, '기억의 파편': 6 } }, // 영상 (사막 레이드 솔로 클리어)
   { out: '신비한 자루', gold: 500, mats: { '마나석': 1, '가죽': 5 } },
   { out: '10k 골드 자루', gold: 10100, mats: { '신비한 자루': 1 } },
   { out: '100k 골드 자루', gold: 100100, mats: { '신비한 자루': 1 } },
@@ -286,7 +286,7 @@ export const CRAFTS2 = [
   { out: '[+]마나 스토리지', item: 'mpStorePlus', gold: 500000, mats: { '조화석': 50, '마력 정수': 500, '마나석': 10 }, items: { mpStore: 1 } },
   { out: '간이 공간 텔레포터', item: 'spaceTp', gold: 1000000, mats: { '무언가 적혀진 양피지': 1, '다이아몬드': 100, '조화석': 75 } },
   { out: '알 수 없는 지도', gold: 50000, mats: { '털가죽': 30, '늑대 이빨': 5, '조화석': 10, '프로스티 정수': 15 } },
-  { out: '황금 망각의 스프', item: 'goldSoup', gold: 100000, mats: { '금': 1000 }, items: { soup: 100 } },
+  { out: '황금 망각의 스프', item: 'goldSoup', gold: 0, mats: {}, items: { soup: 100 } }, // 사용자: 망각의 스프 100개로 만듦
   { out: '정련된 망각석', gold: 100000, mats: { '화염구': 10, '망각석': 2 } },
   { out: '천상의 신체 조각', gold: 1000000, mats: { '천상의 신체 가루': 2500 } },
 ];
@@ -546,6 +546,9 @@ export const MONSTERS = {
   bashak:       { name: '[마더고블린] 바샤크', look: 'bashak', color: '#3a8a3a', glow: '#7affc8', hpFix: 249990000000, atk: 2.4, def: 0, speed: 2.4, size: 1.2, boss: true, exp: 80,
                   skills: ['bashakScatter', 'bashakCross', 'bashakSlam'], skills2: ['bashakScatter', 'bashakPillars', 'bashakRush'] },
   ketia:        { name: '[사막 제국 문지기] 케티아', look: 'pharaoh', color: '#e08a3a', glow: '#b07aff', hpFix: 44990000000, atk: 2.4, def: 0, speed: 2.6, size: 1.0, boss: true, exp: 40 }, // 영상: 공격이 화면에 잘 안 보여서 기본 공격만
+  // 겨울성 레이드: 얼어붙은 핏빛이 지키던 겨울 여왕. 1페이즈 얼음 줄·앞 네모·얼음 번개, 2페이즈(체력 절반)엔 얼음 고리·순간이동 내려찍기
+  winterQueen:  { name: '[겨울성의 주인] 겨울 여왕', look: 'winterQueen', color: '#cfe8ff', glow: '#6ad8ff', hpFix: 5000000000, atk: 2.4, def: 0, speed: 2.6, size: 1.15, boss: true, exp: 60,
+                  skills: ['stripShot', 'frontBox', 'iceShards'], skills2: ['stripShot', 'iceRing', 'iceShards', 'teleport'] },
   desertGate:   { name: '사막 제국의 대문', look: 'desertGate', color: '#b01a1a', hpFix: 30000000000, atk: 0, def: 0, speed: 0, size: 1.6, boss: true, exp: 20 },
   anubisRed:    { name: '붉은 악의의 아누비스', look: 'anubis', color: '#ff3a3a', hpFix: 44440000000, atk: 2.4, def: 0, speed: 2.4, size: 1.05, boss: true, exp: 40, skills: ['anubisFan', 'anubisStrip'] },
   anubisBlue:   { name: '푸른 침묵의 아누비스', look: 'anubis', color: '#3a8aff', hpFix: 44440000000, atk: 2.4, def: 0, speed: 2.4, size: 1.05, boss: true, exp: 40, skills: ['anubisFan', 'anubisStrip'] },
@@ -628,6 +631,9 @@ export const BOSS_SKILLS = {
   multiSlash: { cd: 5, hits: 3, gap: 0.25, delay: 0.45, dmg: 0.6 },   // 연속 베기 3번 + 출혈
   teleport: { cd: 7, delay: 0.9, radius: 2.2, dmg: 1.6 },  // 타이탄: 내 자리로 순간이동해 내려침
   lightning: { cd: 6, delay: 1.0, radius: 1.5, n: 3, dmg: 1.3 }, // 타이탄: 번개 3개
+  // 겨울 여왕 (겨울성 레이드)
+  iceShards: { cd: 6, delay: 1.0, radius: 1.6, n: 5, spread: 3.5, dmg: 1.5 },   // 얼음 가시: 내 자리 + 둘레에 하늘색 원 → 바닥에서 얼음 가시 (냉기)
+  iceRing:   { cd: 9, delay: 1.4, r0: 2.5, r1: 7, dmg: 2.0 },                    // 얼음 고리: 여왕 바로 옆은 안전, 둘레 넓은 고리가 얼어 터짐 (냉기)
   // 월드 보스 보이드로버 · 보이드러너
   voidBolt:  { cd: 5,   delay: 1.0, radius: 1.6, n: 5, spread: 3.2, dmg: 1.4 },          // 낙뢰: 내 자리 + 둘레에 보라 원 → 하늘에서 벼락 (스킬 「뇌제」 얻는 데 씀)
   voidSweep: { cd: 4,   delay: 0.7, range: 4.2, arc: 2.6, dmg: 1.6 },                    // 공허 휘두르기: 앞쪽 넓은 부채꼴

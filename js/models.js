@@ -564,6 +564,21 @@ const BUILD = {
     M.box(g, 0.03, 0.03, 0.2, 0.05, -0.22, 0, '#8ae8ff', '#3ab8ff');
     M.box(g, 0.02, 0.95, 0.11, 0.05, 0.3, 0, '#d8f4ff', '#5ac8ff');
   },
+  // 겨울 여왕: 긴 하늘색 드레스, 흰 머리, 얼음 왕관, 얼음 지팡이
+  winterQueen(M, c) {
+    const b = roblox(M, { head: '#f4e4dc', torso: '#9ad0f0', arms: '#f4e4dc', legs: c });
+    face(M, b.hs / 2 + 0.005, b.headY, b.hs, '#2a5a8a', false);
+    cone(M, M.body, b.tw * 0.95, b.legH + 0.05, 0, (b.legH + 0.05) / 2, 0, c, 10);                          // 드레스 자락
+    cone(M, M.body, b.tw * 1.05, 0.08, 0, 0.04, 0, '#ffffff', 10, '#8ae8ff');                              // 자락 끝 서리
+    M.box(M.body, b.hs * 1.12, b.hs * 0.36, b.hs * 1.12, -0.01, b.headTop - 0.02, 0, '#f4fbff');            // 머리카락
+    M.box(M.body, 0.05, b.hs * 1.5, b.hs * 1.1, -b.hs / 2 - 0.02, b.headY - 0.16, 0, '#f4fbff');            // 긴 뒷머리
+    for (const [z, h] of [[-0.1, 0.12], [-0.05, 0.16], [0, 0.22], [0.05, 0.16], [0.1, 0.12]]) cone(M, M.body, 0.03, h, 0, b.headTop + h / 2 + 0.02, z, '#d8f8ff', 4, '#6ad8ff'); // 얼음 왕관
+    M.box(M.body, 0.03, b.torH + b.legH * 0.9, b.tw * 1.7, -b.u / 2 - 0.04, b.legH * 0.1 + (b.torH + b.legH * 0.9) / 2, 0, '#e8f6ff', '#3a8ac8'); // 망토
+    for (const z of [-1, 1]) cone(M, M.body, 0.05, 0.14, 0, b.sh + 0.06, z * b.tw * 0.58, '#d8f8ff', 4, '#6ad8ff');
+    const g = b.A[0].g;                                                                                  // 얼음 지팡이
+    M.box(g, 0.03, 0.9, 0.03, 0.05, -0.1, 0, '#bfe8ff', '#3aa8ff');
+    cone(M, g, 0.07, 0.22, 0.05, 0.42, 0, '#ffffff', 6, '#6ad8ff');
+  },
   // ---------- 광석 (절벽 광산·아틀란티스 광산·버려진 폐광): 바위에 박힌 빛나는 수정 ----------
   ore(M, c, def) {
     const g = def.glow || c;

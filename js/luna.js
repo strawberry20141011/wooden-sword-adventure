@@ -38,6 +38,7 @@ export function useLunaItem(key) {
   const p = G.player;
   if (!p.items[key] || p.dead) return;
   if (key === 'tpBook' || key === 'tpBookPlus') {
+    if (AREAS[zone()]?.instance) { notify('레이드 방은 기록할 수 없어요', '#ff9a9a'); return; }
     if (key === 'tpBook' && !p.items.tpBookPlus && NO_RECORD.includes(zone())) { notify('여기는 텔레포트 기록서로 기록할 수 없어요 (텔레포트 기록서+ 필요)', '#ff9a9a'); return; }
     p.tpMark = { x: p.x, y: p.y, area: zone() };
     burst(p.x, p.y - 0.5, '#9fd0ff', 16);

@@ -1,10 +1,10 @@
-// 레이드: 용암동굴 레이드 (위키·영상), 보스 러시 (위키), 사막 레이드 (영상)
+// 레이드: 용암동굴 레이드 (위키·영상), 보스 러시 (위키), 사막 레이드 (영상), 겨울성 레이드
 // 레이드 방은 큰 세계와 이어지지 않은 둥근 방 → NPC 창에서 들어가고, 끝나면 루나마을로
 import { G } from './state.js';
 import { recLevel } from './maps.js';
 import { warpTo, spawnRaidBoss, inRect } from './world.js';
 import { notify, effect, addText, burst } from './fx.js';
-import { hitPlayer, damageMonster } from './combat.js';
+import { hitPlayer, damageMonster, applyStatus } from './combat.js';
 import { learn } from './skills.js';
 
 // 보스 러시: 위키 「고블린 마을 ~ 아틀란티스 3관문까지의 모든 보스」 (1세계 → 2세계, 레벨 순)
@@ -38,6 +38,17 @@ const GOBLIN_REVIVE = 30; // 영상: 죽으면 솔플 기준 30초 뒤
 // 영상: 한 번 깼을 때 받은 것
 const GOBLIN_LOOT = [['메모리 코어', 72], ['공간 티끌', 1590], ['마력 핵', 1], ['고블린 피', 37858], ['고블린 코어', 29], ['태초의 빛', 3], ['태초의 광물', 3], ['태초의 전기', 3]];
 
+// 겨울성 레이드: 겨울성 입구에서 겨울 여왕 레이드 티켓을 쓰면 들어감. 레벨 100 이상, 10분 안에
+// 얼음 몹들 → 여왕의 호위무사 얼어붙은 핏빛 → 겨울 여왕 (체력 절반에서 2페이즈: 눈보라가 몰아치고 서리 늑대를 부름)
+export const WINTER_LV = 100;
+export const WINTER_TICKET = '겨울 여왕 레이드 티켓';
+const WINTER_TIME = 600;
+const WINTER_STAGES = ['mobs', 'guard', 'queen'];
+const WINTER_MOBS = ['snowman', 'yeti', 'frostWolf'];
+const WINTER_LOOT = [['프로스티 정수', 25], ['털가죽', 40], ['늑대 이빨', 40], ['조화석', 15]];
+const QUEEN_TALK1 = ['…수련을 방해한 게 너로구나.', '이 성의 겨울은 끝나지 않는다.', '얼어붙어라!'];
+const QUEEN_TALK2 = ['제법이구나… 하지만 여기까지다.', '눈보라여, 이 자를 덮어라!'];
+
 const room = (id) => G.map.areaRect[id];
 const center = (id) => G.map.raidCenter[id];
 const say = (lines, color) => { const r = G.raid; lines.forEach((t, i) => setTimeout(() => { if (G.raid === r) notify(`🔥 용암의 화신: ${t}`, color); }, i * 1600)); };
@@ -57,7 +68,7 @@ export function enterRush() {
 export function canEnterLava() {
   const p = G.player;
   if (p.lv < LAVA_LV) return `레벨 ${LAVA_LV} 이상만 들어갈 수 있어요`;
-  if (!(p.mats[LAVA_TICKET] > 0)) return '용암 레이드 티켓이 없어요 (💱 거래소에서 살 수 있어요)';
+  if (!(p.mats[LAVA_TICKET] > 0)) return '용암 레이드 티켓이 없어요 (조합소에서 가죽 3 + 다이아몬드 1 + 마그마 코어 1 + 1만 G)';
   return '';
 }
 export function enterLava() {
@@ -96,6 +107,20 @@ export function enterDesert() {
   return true;
 }
 
+export function canEnterWinter() {
+  const p = G.player;
+  if (p.lv < WINTER_LV) return `레벨 ${WINTER_LV} 이상만 들어갈 수 있어요`;
+  if (!(p.mats[WINTER_TICKET] > 0)) return `${WINTER_TICKET}이 없어요 (조합소에서 털가죽 15 + 늑대 이빨 22 + 조화석 1 + 프로스티 정수 10 + 10만 G)`;
+  return '';
+}
+export function enterWinter() {
+  if (canEnterWinter()) return false;
+  G.player.mats[WINTER_TICKET]--;
+  start({ type: 'winter', area: 'raidWinter', stage: 0, wait: 2, time: WINTER_TIME, alive: [], phase: 0, sqT: 5, wolfT: 15, stormT: 12 });
+  notify('❄️ 겨울성 레이드 시작! 10분 안에 겨울 여왕을 쓰러뜨리세요', '#9fe8ff');
+  return true;
+}
+
 function start(r) {
   clearRaidMobs();
   G.raid = r;
@@ -122,12 +147,12 @@ export function raidOnDeath() {
   const r = G.raid;
   if (!r) return false;
   if (r.type === 'goblin' && r.time > GOBLIN_REVIVE) { r.deadT = GOBLIN_REVIVE; notify(`💀 쓰러졌어요… ${GOBLIN_REVIVE}초 뒤에 다시 일어나요`, '#ff9a9a'); return true; }
-  leaveRaid(r.type === 'rush' ? `💀 보스 러시 끝 — 토큰 ${r.got}개를 얻었어요` : r.type === 'desert' || r.type === 'goblin' ? '💀 레이드 실패… (기억의 수정은 없어졌어요)' : '💀 용암동굴 레이드 실패… (티켓은 없어졌어요)', '#ff9a9a');
+  leaveRaid(r.type === 'rush' ? `💀 보스 러시 끝 — 토큰 ${r.got}개를 얻었어요` : r.type === 'desert' || r.type === 'goblin' ? '💀 레이드 실패… (기억의 수정은 없어졌어요)' : r.type === 'winter' ? '💀 겨울성 레이드 실패… (티켓은 없어졌어요)' : '💀 용암동굴 레이드 실패… (티켓은 없어졌어요)', '#ff9a9a');
 }
 // 레이드 방에서 저장된 채로 다시 켜면 루나마을로
 export function raidOnStart() {
   const id = G.map.zoneAt(G.player.x, G.player.y);
-  if (id === 'bossRush' || id === 'raidLava' || id === 'raidDesert' || id === 'raidGoblin') warpTo(G.map.starts.village.x, G.map.starts.village.y);
+  if (id === 'bossRush' || id === 'raidLava' || id === 'raidDesert' || id === 'raidGoblin' || id === 'raidWinter') warpTo(G.map.starts.village.x, G.map.starts.village.y);
   G.raid = null; showUi();
 }
 
@@ -139,6 +164,7 @@ export function updateRaid(dt) {
   if (r.type === 'lava') lavaTick(r, dt);
   if (r.type === 'desert') desertTick(r, dt);
   if (r.type === 'goblin') goblinTick(r, dt);
+  if (r.type === 'winter') winterTick(r, dt);
   squaresTick(dt);
   updateUi();
 }
@@ -157,6 +183,8 @@ function spawnNext(r) {
     notify(`👑 ${r.loop}바퀴 ${r.idx + 1}/${RUSH_ORDER.length}: ${G.monsters[G.monsters.length - 1].def.name}${n > 1 ? ` × ${n}` : ''}`, '#ffd24a');
   } else if (r.type === 'desert') {
     desertSpawn(r, c, R);
+  } else if (r.type === 'winter') {
+    winterSpawn(r, c, R);
   } else if (r.type === 'goblin') {
     if (r.stage > 0) return;
     const m = spawnRaidBoss('bashak', GOBLIN_LV, c.x, c.y - 5, R, { rec: GOBLIN_LV });
@@ -196,6 +224,19 @@ G.hooks.onRaidKill = (m) => {
     notify('🏆 바샤크 레이드 클리어! ' + GOBLIN_LOOT.map(([k, n]) => `${k} ${n.toLocaleString()}`).join(' · ') + ' (5초 뒤 루나마을로)', '#7affc8');
     setTimeout(() => { if (G.raid === r) leaveRaid(); }, 5000);
     return;
+  } else if (r.type === 'winter') {
+    r.alive = r.alive.filter(o => o !== m && !o.dead);
+    if (m.key === 'winterQueen') {
+      const got = WINTER_LOOT.map(([k, n]) => { p.mats[k] = (p.mats[k] || 0) + n; return `${k} ${n}`; });
+      if (Math.random() < 0.1) { p.mats['한철'] = (p.mats['한철'] || 0) + 1; got.push('한철 1'); if (G.hooks.bigLoot) G.hooks.bigLoot('🔩 한철', '#9fe8ff'); }
+      r.stage = WINTER_STAGES.length; r.alive = []; G.raidSquares = [];
+      G.monsters = G.monsters.filter(o => !(o.src && o.src.raid && o.minion));
+      notify('🏆 겨울성 레이드 클리어! ' + got.join(' · ') + ' (5초 뒤 루나마을로)', '#9fe8ff');
+      setTimeout(() => { if (G.raid === r) leaveRaid(); }, 5000);
+      return;
+    }
+    if (m.minion && r.stage === 2) return;      // 여왕이 부른 늑대
+    if (!r.alive.length && r.stage < 2) { r.stage++; r.wait = 2; }
   } else if (r.type === 'desert') {
     r.alive = r.alive.filter(o => o !== m && !o.dead);
     if (m.key === 'sener') {
@@ -271,6 +312,66 @@ function goblinTick(r, dt) {
     m.bashak2 = true; m.skillsNow = m.def.skills2; m.cds = {};
     burst(m.x, m.y, '#7affc8', 40, 6);
     notify('🟢 바샤크: 하.. 내가 직접 나서서 네놈들을 부숴주지', '#7affc8');
+  }
+}
+
+// ---------- 겨울성 레이드 ----------
+function winterSpawn(r, c, R) {
+  const kind = WINTER_STAGES[r.stage], L = WINTER_LV, list = [];
+  const boss = (key, x, y, extra = {}) => { const m = spawnRaidBoss(key, L, x, y, R, { rec: L, ...extra }); list.push(m); return m; };
+  if (kind === 'mobs') {
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, d = 6 + (i % 3) * 2; const m = boss(WINTER_MOBS[i % 3], c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, { minion: true, provoked: 30 }); burst(m.x, m.y, '#bff0ff', 8); }
+    notify('❄️ 성을 지키는 얼음 몹들이다! 다 잡으세요', '#bff0ff');
+  } else if (kind === 'guard') {
+    const m = boss('frozenBlood', c.x, c.y - 4); burst(m.x, m.y, '#8ae8ff', 30);
+    notify('🩸 얼어붙은 핏빛: 여왕님은 현재 폐관 수련중 이시다. 어서 가라!', '#ff9aa8');
+  } else if (kind === 'queen') {
+    const m = boss('winterQueen', c.x, c.y - 5); burst(m.x, m.y, '#bff0ff', 40, 6);
+    r.phase = 1;
+    QUEEN_TALK1.forEach((t, i) => setTimeout(() => { if (G.raid === r) notify(`❄️ 겨울 여왕: ${t}`, '#bff0ff'); }, i * 1600));
+  }
+  r.alive = list;
+}
+function winterTick(r, dt) {
+  if (r.stage >= WINTER_STAGES.length) return;
+  r.time -= dt;
+  if (r.time <= 0) { leaveRaid('⏰ 10분이 지났어요… 겨울성 레이드 실패 (티켓은 없어졌어요)', '#ff9a9a'); return; }
+  const q = r.alive.find(m => m.key === 'winterQueen' && !m.dead);
+  if (!q) return;
+  const c = center(r.area), R = room(r.area), p = G.player;
+  if (r.phase === 1 && q.hp <= q.maxHp * 0.5) {
+    r.phase = 2; q.skillsNow = q.def.skills2; q.cds = {};
+    burst(q.x, q.y, '#bff0ff', 50, 7);
+    QUEEN_TALK2.forEach((t, i) => setTimeout(() => { if (G.raid === r) notify(`❄️ 겨울 여왕: ${t}`, '#bff0ff'); }, i * 1600));
+    setTimeout(() => { if (G.raid === r) notify('⚠️ 눈보라! 하늘색 네모가 더 자주 떨어지고 서리 늑대가 몰려와요', '#7fdcff'); }, 3400);
+  }
+  // 바닥에 서리 네모 (2페이즈엔 더 자주, 더 많이)
+  r.sqT -= dt;
+  if (r.sqT <= 0) {
+    r.sqT = r.phase === 2 ? 4 : 6.5;
+    const spots = [[p.x, p.y]];
+    for (let i = 0; i < (r.phase === 2 ? 3 : 1); i++) { const a = Math.random() * Math.PI * 2, d = 3 + Math.random() * 8; spots.push([c.x + Math.cos(a) * d, c.y + Math.sin(a) * d]); }
+    for (const [x, y] of spots) addSquare(x, y, 2.5, '#8ae8ff', q, R);
+  }
+  if (r.phase !== 2) return;
+  // 2페이즈: 서리 늑대를 부름
+  r.wolfT -= dt;
+  if (r.wolfT <= 0) {
+    r.wolfT = 22;
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2 + Math.random();
+      const w = spawnRaidBoss('frostWolf', WINTER_LV, c.x + Math.cos(a) * 9, c.y + Math.sin(a) * 9, R, { minion: true, provoked: 30 });
+      burst(w.x, w.y, '#dfeaf4', 10);
+    }
+    notify('🐺 겨울 여왕이 서리 늑대를 불렀다!', '#dfeaf4');
+  }
+  // 2페이즈: 눈보라 — 가끔 방 전체에 냉기 (프로스티 아머 유물이 있으면 막아 줌)
+  r.stormT -= dt;
+  if (r.stormT <= 0) {
+    r.stormT = 15;
+    notify('🌨️ 눈보라가 몰아친다! (냉기)', '#bff0ff');
+    effect({ type: 'ring', x: c.x, y: c.y, radius: 15, color: '#e8fbff', dur: 0.8, fill: true });
+    if (!p.dead && inRect(R, p.x, p.y)) applyStatus('cold');
   }
 }
 
@@ -352,7 +453,7 @@ function showUi() {
     hud.prepend(fog); hud.appendChild(box);
     box.querySelector('#raid-leave').addEventListener('click', () => {
       const r = G.raid; if (!r) return;
-      leaveRaid(r.type === 'rush' ? `보스 러시를 나왔어요 — 토큰 ${r.got}개를 얻었어요` : r.type === 'desert' || r.type === 'goblin' ? '레이드를 나왔어요 (기억의 수정은 없어졌어요)' : '용암동굴 레이드를 나왔어요 (티켓은 없어졌어요)');
+      leaveRaid(r.type === 'rush' ? `보스 러시를 나왔어요 — 토큰 ${r.got}개를 얻었어요` : r.type === 'desert' || r.type === 'goblin' ? '레이드를 나왔어요 (기억의 수정은 없어졌어요)' : r.type === 'winter' ? '겨울성 레이드를 나왔어요 (티켓은 없어졌어요)' : '용암동굴 레이드를 나왔어요 (티켓은 없어졌어요)');
     });
     ui = { fog, box, txt: box.querySelector('#raid-txt') };
   }
@@ -369,6 +470,11 @@ function updateUi() {
   } else if (r.type === 'goblin') {
     const m = r.alive[0], mm = Math.max(0, Math.ceil(r.time));
     t = `🟢 바샤크 레이드 ${Math.floor(mm / 60)}:${String(mm % 60).padStart(2, '0')}${m && !m.dead ? ` · ${m.bashak2 ? '2페이즈' : '1페이즈'} · 바샤크 ${Math.max(0, Math.ceil(m.hp)).toLocaleString()}` : r.stage >= 2 ? ' · 클리어!' : ''}${r.deadT > 0 ? ` · 💀 ${Math.ceil(r.deadT)}초 뒤 부활` : ''}`;
+  } else if (r.type === 'winter') {
+    const names = { mobs: '얼음 몹', guard: '호위무사 얼어붙은 핏빛', queen: '겨울 여왕' };
+    const k = WINTER_STAGES[r.stage], mm = Math.max(0, Math.ceil(r.time));
+    const hp = r.alive.filter(m => m.boss && !m.dead && !m.minion).map(m => `${m.def.name.replace(/^\[.*?\] /, '')} ${Math.max(0, Math.ceil(m.hp)).toLocaleString()}`).join(' · ');
+    t = `❄️ 겨울성 레이드 ${Math.floor(mm / 60)}:${String(mm % 60).padStart(2, '0')} · ${k ? `${Math.min(r.stage + 1, WINTER_STAGES.length)}/${WINTER_STAGES.length} ${names[k]}${k === 'queen' ? (r.phase === 2 ? ' (2페이즈 눈보라)' : ' (1페이즈)') : ''}` : '클리어!'}${k === 'mobs' ? ` (남은 ${r.alive.length})` : hp ? ' · ' + hp : ''}`;
   } else if (r.type === 'desert') {
     const names = { mobs: '잡몹', ketia: '문지기 케티아', gate: '사막 제국의 대문', anubis: '아누비스 둘', sener: '황제 세네르' };
     const k = DESERT_STAGES[r.stage], mm = Math.max(0, Math.ceil(r.time));

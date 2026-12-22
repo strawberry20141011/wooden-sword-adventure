@@ -1228,6 +1228,43 @@ function bossSkills(m, dt, d, enr) {
     }
     m.atkCd = Math.max(m.atkCd, 0.6);
   }
+  // ---------- 겨울 여왕 (겨울성 레이드) ----------
+  // 얼음 가시: 내 자리와 둘레에 하늘색 원 → 얼음 가시가 솟음, 맞으면 냉기
+  if (skills.includes('iceShards') && m.cds.iceShards <= 0 && d < 16) {
+    const S = BOSS_SKILLS.iceShards;
+    m.cds.iceShards = S.cd / enr;
+    addText(m.x, m.y - m.r - 1, '얼음 가시', '#bff0ff', true);
+    for (let i = 0; i < S.n; i++) {
+      const a = (i / Math.max(1, S.n - 1)) * Math.PI * 2 + Math.random(), r = i === 0 ? 0 : S.spread * (0.5 + Math.random() * 0.5);
+      const cx = p.x + Math.cos(a) * r, cy = p.y + Math.sin(a) * r;
+      effect({ type: 'telegraph', x: cx, y: cy, radius: S.radius, dur: S.delay + i * 0.1, color: '#6ad8ff', owner: m,
+        onEnd: () => {
+          effect({ type: 'ring', x: cx, y: cy, radius: S.radius, color: '#e8fbff', dur: 0.35, fill: true });
+          burst(cx, cy - 0.4, '#bff0ff', 14, 6);
+          if (!p.dead && Math.hypot(p.x - cx, p.y - cy) <= S.radius + p.r && hitPlayer(m.atk * S.dmg, m)) applyStatus('cold');
+        } });
+    }
+    m.state = 'slamWait'; m.slamT = 0.6;
+    return true;
+  }
+  // 얼음 고리: 여왕 둘레 넓은 고리가 얼어 터짐, 바로 옆은 안전
+  if (skills.includes('iceRing') && m.cds.iceRing <= 0 && d < 10) {
+    const S = BOSS_SKILLS.iceRing;
+    m.cds.iceRing = S.cd / enr;
+    const cx = m.x, cy = m.y;
+    addText(m.x, m.y - m.r - 1, '얼음 고리', '#bff0ff', true);
+    effect({ type: 'telegraph', x: cx, y: cy, radius: S.r1, dur: S.delay, color: '#3aa8ff', owner: m });
+    effect({ type: 'ring', x: cx, y: cy, radius: S.r0, color: '#ffffff', dur: S.delay });
+    setTimeout(() => {
+      if (m.dead) return;
+      effect({ type: 'ring', x: cx, y: cy, radius: S.r1, color: '#bff0ff', dur: 0.45, fill: true });
+      effect({ type: 'ring', x: cx, y: cy, radius: S.r0, color: '#1a3a5a', dur: 0.45, fill: true });
+      const dd = Math.hypot(p.x - cx, p.y - cy);
+      if (!p.dead && dd > S.r0 && dd <= S.r1 + p.r && hitPlayer(m.atk * S.dmg, m)) applyStatus('cold');
+    }, S.delay * 1000);
+    m.state = 'slamWait'; m.slamT = S.delay + 0.3;
+    return true;
+  }
   // ---------- 월드 보스: 보이드로버 · 보이드러너 ----------
   // 낙뢰: 내 자리와 둘레에 보라 원 → 벼락 (맞으면 cause 'voidBolt' → 낙뢰 각성 「뇌제」·「스트라이크」 조건)
   if (skills.includes('voidBolt') && m.cds.voidBolt <= 0 && d < 16) {

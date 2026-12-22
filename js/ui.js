@@ -17,7 +17,7 @@ import { marketHtml, marketAct, setMarketRedraw, inTrade, cancelTrade, updateLob
 import { ON } from './online.js';
 import { chatOff, setChatOff } from './chat.js';
 import { NET, nameOf, myId } from './net.js';
-import { RUSH_ORDER, RUSH_LV, LAVA_LV, LAVA_TICKET, canEnterRush, enterRush, canEnterLava, enterLava, DESERT_LV, DESERT_KEY, canEnterDesert, enterDesert, GOBLIN_LV, GOBLIN_KEY, canEnterGoblin, enterGoblin } from './raid.js';
+import { RUSH_ORDER, RUSH_LV, LAVA_LV, LAVA_TICKET, canEnterRush, enterRush, canEnterLava, enterLava, DESERT_LV, DESERT_KEY, canEnterDesert, enterDesert, GOBLIN_LV, GOBLIN_KEY, canEnterGoblin, enterGoblin, WINTER_LV, WINTER_TICKET, canEnterWinter, enterWinter } from './raid.js';
 import { statusList } from './combat.js';
 import { recLevel, AREAS } from './maps.js';
 import { save } from './save.js';
@@ -235,6 +235,7 @@ export function refresh() {
   else if (UI.open === 'raidLava') box.innerHTML = lavaRaidHtml();
   else if (UI.open === 'raidDesert') box.innerHTML = desertRaidHtml();
   else if (UI.open === 'raidGoblin') box.innerHTML = goblinRaidHtml();
+  else if (UI.open === 'raidWinter') box.innerHTML = winterRaidHtml();
   else if (UI.open === 'world2') box.innerHTML = world2Html();
   else if (UI.open === 'world1') box.innerHTML = world1Html();
   else if (UI.open === 'craft2') box.innerHTML = craft2Html();
@@ -276,11 +277,25 @@ function lavaRaidHtml() {
   const p = G.player, why = canEnterLava();
   return head('🔥 용암동굴 레이드') + `
     <p>레이드 보스 <b>용암의 화신</b>이 기다리고 있어요. 체력이 줄면 2페이즈가 되고, 바닥에 불길이 솟고, 고블린을 불러요.</p>
-    <p>들어가려면 <b>레벨 ${LAVA_LV} 이상</b> + <b>${LAVA_TICKET} 1장</b> (가진 것 ${(p.mats[LAVA_TICKET] || 0)}장 · 💱 거래소에서 살 수 있어요).</p>
+    <p>들어가려면 <b>레벨 ${LAVA_LV} 이상</b> + <b>${LAVA_TICKET} 1장</b> (가진 것 ${(p.mats[LAVA_TICKET] || 0)}장 · 조합소에서 만들어요).</p>
     <p>잡으면: 돌·철·금·다이아몬드, 마나석 1%, 잿빛 심장석·심홍의 정수·황혼의 파편 각 3.3%. 화염을 끼고 깨면 <b>염화</b>, 화염·냉기를 끼고 깨면 확률로 <b>냉염</b>.</p>
     <p class="dim">죽으면 실패하고 티켓은 없어져요.</p>
     ${why ? `<p class="down">${why}</p>` : ''}
     <p><button class="sm" data-act="enterLava" ${why ? 'disabled' : ''}>🔥 들어가기 (티켓 1장)</button></p>`;
+}
+
+function winterRaidHtml() {
+  const p = G.player, why = canEnterWinter();
+  return head('❄️ 겨울성 레이드') + `
+    <p>겨울성 깊은 곳, 폐관 수련 중인 <b>겨울 여왕</b>을 <b>10분</b> 안에 쓰러뜨리세요.</p>
+    <p>순서: ① 얼음 몹 10마리 (눈사람·예티·서리 늑대) → ② 여왕의 호위무사 <b>얼어붙은 핏빛</b> → ③ <b>겨울 여왕</b></p>
+    <p>여왕 1페이즈: 얼음 줄 · 앞쪽 큰 네모 · 얼음 가시 (맞으면 냉기), 바닥에 하늘색 서리 네모.<br>
+       체력 절반부터 <b>2페이즈</b>: 얼음 고리 (여왕 바로 옆이 안전) · 순간이동 내려찍기, 서리 늑대 소환, 가끔 방 전체에 <b>눈보라</b> (냉기, 프로스티 아머 유물이 막아 줌).</p>
+    <p>들어가려면 <b>레벨 ${WINTER_LV} 이상</b> + <b>${WINTER_TICKET} 1장</b> (가진 것 ${(p.mats[WINTER_TICKET] || 0)}장 · 조합소에서 만들어요).</p>
+    <p>깨면: 프로스티 정수 25 · 털가죽 40 · 늑대 이빨 40 · 조화석 15, 한철 10%.</p>
+    <p class="dim">죽거나 나가면 실패하고 티켓은 없어져요.</p>
+    ${why ? `<p class="down">${why}</p>` : ''}
+    <p><button class="sm" data-act="enterWinter" ${why ? 'disabled' : ''}>❄️ 들어가기 (티켓 1장)</button></p>`;
 }
 
 function goblinRaidHtml() {
@@ -712,6 +727,8 @@ function combineHtml() {
   }).join('');
   return head(`${UI.npcName || '대장장이 철수'}의 대장간`) + smithTabs() + `
     <div class="dim">검 재료로 쓰는 아이템을 만들어요. 바로 만들어져요.</div>
+    ${goldSoupBar()}
+    <div class="sub">🎫 레이드 티켓</div><div class="clist">${ticketRows()}</div>
     <div class="clist">${rows}</div><div class="msg">${UI.smithMsg}</div>`;
 }
 
@@ -805,19 +822,30 @@ function doCombine(i) {
 }
 
 // ---------------- 루나아크 조합소 ----------------
+// 황금 망각의 스프: 조합소에서도 바로 먹기 (없어지지 않음)
+function goldSoupBar() {
+  const p = G.player, n = p.items.goldSoup || 0;
+  return `<div class="sum">🥘 황금 망각의 스프 <b>${n}</b> ${n ? '<button class="sm" data-act="useLuna" data-k="goldSoup">먹고 스탯 되돌리기</button> <small class="dim">(없어지지 않아요)</small>' : '<small class="dim">망각의 스프 100개로 만들어요 (아래 목록)</small>'}</div>`;
+}
+// 레이드 티켓 (용암 · 겨울성 · 바샤크 · 사막): 조합소 · 대장간 조합 맨 위에
+function ticketRows() {
+  return CRAFTS2.map((c, i) => [c, i]).filter(([c]) => c.ticket).map(([c, i]) => craft2Row(c, i)).join('');
+}
+function craft2Row(c, i) {
+  const p = G.player;
+  const icon = c.item ? CONS_ICON[c.item] : MATERIALS[c.out].icon;
+  const need = needHtml(c.mats, c.gold);
+  const itemNeed = Object.entries(c.items || {}).map(([k, n]) => `<span class="${(p.items[k] || 0) >= n ? 'up' : 'down'}">${CONS_ICON[k]} ${CONSUMABLES[k].name} ${p.items[k] || 0}/${n}</span>`).join(' · ');
+  const have = c.item ? (p.items[c.item] || 0) : (p.mats[c.out] || 0);
+  const ok = canCraft2(c);
+  return `<div class="crow${ok ? '' : ' off'}">
+      <div class="cname" title="${esc(c.item ? CONSUMABLES[c.item].desc : '')}">${icon} ${esc(c.out)} <small>가진 것 ${have}</small>${c.item ? `<br><small class="dim">${esc(CONSUMABLES[c.item].desc)}</small>` : ''}</div>
+      <div class="cneed">${itemNeed ? itemNeed + (need.html ? ' · ' : '') : ''}${need.html}</div>
+      <button class="go" data-act="combine2" data-i="${i}" ${ok ? '' : 'disabled'}>만들기</button></div>`;
+}
 function craft2Html() {
   const p = G.player;
-  const icon = (c) => (c.item ? CONS_ICON[c.item] : MATERIALS[c.out].icon);
-  const rows = CRAFTS2.map((c, i) => {
-    const need = needHtml(c.mats, c.gold);
-    const itemNeed = Object.entries(c.items || {}).map(([k, n]) => `<span class="${(p.items[k] || 0) >= n ? 'up' : 'down'}">${CONS_ICON[k]} ${CONSUMABLES[k].name} ${p.items[k] || 0}/${n}</span>`).join(' · ');
-    const have = c.item ? (p.items[c.item] || 0) : (p.mats[c.out] || 0);
-    const ok = canCraft2(c);
-    return `<div class="crow${ok ? '' : ' off'}">
-      <div class="cname" title="${esc(c.item ? CONSUMABLES[c.item].desc : '')}">${icon(c)} ${esc(c.out)} <small>가진 것 ${have}</small>${c.item ? `<br><small class="dim">${esc(CONSUMABLES[c.item].desc)}</small>` : ''}</div>
-      <div class="cneed">${itemNeed ? itemNeed + ' · ' : ''}${need.html}</div>
-      <button class="go" data-act="combine2" data-i="${i}" ${ok ? '' : 'disabled'}>만들기</button></div>`;
-  }).join('');
+  const rows = CRAFTS2.map((c, i) => [c, i]).filter(([c]) => !c.ticket).map(([c, i]) => craft2Row(c, i)).join('');
   const rows1 = CRAFTS.map((c, i) => {
     const need = needHtml(c.mats, c.gold);
     const have = c.item ? (p.items[c.item] || 0) : (p.mats[c.out] || 0);
@@ -826,6 +854,8 @@ function craft2Html() {
   }).join('');
   return head(`${UI.npcName || '루나아크 조합소'}`) + `
     <div class="dim">재료와 골드를 내면 바로 만들어져요. 텔레포트·마나 스토리지 같은 물건은 가방(I) 아이템 칸에 들어가고, 없어지지 않아요.</div>
+    ${goldSoupBar()}
+    <div class="sub">🎫 레이드 티켓</div><div class="clist">${ticketRows()}</div>
     <div class="sub">2세계 조합</div><div class="clist">${rows}</div>
     <div class="sub">1세계 조합</div><div class="clist">${rows1}</div>
     <div class="msg">${UI.smithMsg || ''}</div>`;
@@ -965,6 +995,7 @@ export function bindWindow(onTitle) {
     } else if (act === 'enterRush') { closeWin(); enterRush(); return; }
     else if (act === 'enterLava') { closeWin(); enterLava(); return; }
     else if (act === 'enterDesert') { closeWin(); enterDesert(); return; }
+    else if (act === 'enterWinter') { closeWin(); enterWinter(); return; }
     else if (act === 'enterGoblin') { closeWin(); enterGoblin(); return; }
     else if (act === 'buyToken') {
       const id = t.dataset.k, S = SKILLS[id];
