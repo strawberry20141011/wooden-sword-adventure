@@ -74,7 +74,7 @@ export function load() {
     for (const id of p.pslots || []) if (id && !p.slots.includes(id)) { const i = p.slots.indexOf(null); if (i >= 0) p.slots[i] = id; }
     delete p.pslots;
     // 각성하면 원래 기술은 덮어써짐
-    for (const id of Object.keys(p.skills)) { const b = SKILLS[id]?.from; if (b && p.skills[b]) { delete p.skills[b]; p.slots = p.slots.map(s => s === b ? null : s); } }
+    for (const id of Object.keys(p.skills)) { const b = SKILLS[id]?.from; if (b && p.skills[b]) { delete p.skills[b]; const at = p.slots.indexOf(b), has = p.slots.includes(id); p.slots = p.slots.map(s => s === b ? null : s); if (!has && at >= 0) p.slots[at] = id; } } // 예: 뇌제 → 스트라이크 (예전엔 뇌제가 안 없어졌음)
     p.slots = p.slots.map(s => (s && p.skills[s] && SKILLS[s]) ? s : null);
     p.skillUse = p.skillUse || {};
     p.tradeBag = p.tradeBag || {};
