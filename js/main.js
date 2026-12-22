@@ -98,7 +98,7 @@ function showNextBig() {
 G.hooks.bigLoot = (text, color) => { bigQueue.push({ text, color }); if (!bigBusy) showNextBig(); };
 
 // 죽으면: 메시지 없이 바로 스폰 자리(없으면 루나마을)에서 다시 시작, 경험치는 그대로
-G.hooks.onDeath = () => { if (raidOnDeath()) { save(); return; } revive(); save(); }; // 바샤크 레이드: 죽어도 30초 뒤 그 자리에서 다시 일어남
+G.hooks.onDeath = () => { if (raidOnDeath()) { save(); return; } revive(); save(); }; // 레이드: 죽으면 1분 뒤 레이드 방에서 다시 일어남
 
 // ---------- 입력 ----------
 const keys = new Set();
