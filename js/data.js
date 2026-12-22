@@ -223,10 +223,11 @@ export const MATERIALS = {
   '메모리 코어': { sell: null, buy: null, icon: '💠' }, // 영상: 바샤크 레이드 보상
   '기억의 수정[사막]': { sell: null, buy: null, icon: '🔶' }, // 영상: 조합소에서 데저트 코어 80 + 기억의 파편 6 + 2500만 G, 고대 사막에서 쓰면 사막 레이드
   '신비한 자루':        { sell: null, buy: null, icon: '👝' },
-  '10k 골드 자루':      { sell: null, buy: null, icon: '💰' },
-  '100k 골드 자루':     { sell: null, buy: null, icon: '💰' },
-  '1m 골드 자루':       { sell: null, buy: null, icon: '💰' },
-  '10m 골드 자루':      { sell: null, buy: null, icon: '💰' },
+  // 골드 자루 (코인): 조합소에서 만들고, 가방 → 전리품에서 적힌 값에 팖
+  '10k 골드 자루':      { sell: 10000,    buy: null, icon: '💰', coin: true },
+  '100k 골드 자루':     { sell: 100000,   buy: null, icon: '💰', coin: true },
+  '1m 골드 자루':       { sell: 1000000,  buy: null, icon: '💰', coin: true },
+  '10m 골드 자루':      { sell: 10000000, buy: null, icon: '💰', coin: true },
   '심연 융합체':        { sell: null, buy: null, icon: '🌀' },
   '바다의 심장':        { sell: null, buy: null, icon: '💙' },
   '바다의 눈물':        { sell: null, buy: null, icon: '💧' },

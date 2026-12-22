@@ -651,7 +651,7 @@ function shopHtml() {
     ${UI.bagTab === 'weapon' || UI.bagTab === 'acc' ? `<div class="sub">${UI.bagTab === 'acc' ? '장신구' : '검'} 팔기 — 누르면 팔아요
       <button class="sm" data-act="sellLow" data-q="40">품질 40 미만 모두 팔기</button> ${bagTools()}</div>
     <div class="grid bag">${grid}</div>` : ''}
-    ${UI.bagTab === 'loot' ? `<div class="sub">전리품 팔기 <button class="sm" data-act="sellAllMats">팔 수 있는 전리품 모두 팔기</button></div>${matsHtml(true)}` : ''}
+    ${UI.bagTab === 'loot' ? `<div class="sub">전리품 팔기 <button class="sm" data-act="sellAllMats">팔 수 있는 전리품 모두 팔기 (골드 자루 빼고)</button></div>${matsHtml(true)}` : ''}
     ${UI.bagTab === 'item' ? '<div class="dim">아이템은 팔 수 없어요</div>' : ''}
     ${Object.keys(SKILLS).some(id => SKILLS[id].price) ? '<div class="sub">기술 사기</div>' : ''}${Object.keys(SKILLS).filter(id => SKILLS[id].price).map(id => { const S = SKILLS[id]; return `<div class="mat">${S.icon} ${esc(id)} <small>${S.price.toLocaleString()} G · ${esc(S.desc)}</small>
       ${knows(id) ? '<small class="up">배웠어요</small>' : `<button class="sm" data-act="buySkill" data-k="${esc(id)}" ${p.gold >= S.price ? '' : 'disabled'}>사기</button>`}</div>`; }).join('')}
@@ -969,10 +969,10 @@ export function bindWindow(onTitle) {
     else if (act === 'sellMat') {
       const k = t.dataset.k, M = MATERIALS[k];
       const n = t.dataset.n === 'all' ? (p.mats[k] || 0) : Math.min(1, p.mats[k] || 0);
-      if (n > 0 && M.sell != null) { p.mats[k] -= n; p.gold += Math.round(M.sell * n * sellMul()); }
+      if (n > 0 && M.sell != null) { p.mats[k] -= n; p.gold += Math.round(M.sell * n * (M.coin ? 1 : sellMul())); } // 골드 자루는 나비 넥타이 효과 없음 (골드 복사 방지)
     } else if (act === 'sellAllMats') {
       let got = 0;
-      for (const k in p.mats) { const M = MATERIALS[k]; if (M && M.sell != null && p.mats[k] > 0) { got += M.sell * p.mats[k]; p.mats[k] = 0; } }
+      for (const k in p.mats) { const M = MATERIALS[k]; if (M && M.sell != null && !M.coin && p.mats[k] > 0) { got += M.sell * p.mats[k]; p.mats[k] = 0; } }
       got = Math.round(got * sellMul());
       p.gold += got;
       G.hooks.notify(got ? `재료를 ${got.toLocaleString()} G에 팔았어요` : '팔 재료가 없어요', '#ffd24a');
