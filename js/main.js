@@ -34,7 +34,7 @@ resize();
 // ---------- 세계 · 사냥터 ----------
 let bannerTimer = 0;
 G.hooks.onWorld = (m) => { buildArea(m); clearPopups(); };
-G.hooks.onWarp = () => { clearPopups(); G.look.pitch = -0.08; if (G.player) { G.player.gatePass = {}; G.player._gSide = {}; } };
+G.hooks.onWarp = () => { clearPopups(); G.look.pitch = -0.08; if (G.player) { G.player.gatePass = {}; G.player._gSide = {}; G.player._gIn = {}; } };
 // 다른 사냥터로 걸어 들어가면 이름과 권장 레벨을 크게 띄움
 // 아이템을 써서 여는 곳 (알 수 없는 안개 · 아틀란티스 관문 문) / 기술을 파는 사람 (채광의 고수)
 function npcUse(n) {

@@ -506,7 +506,7 @@ function seaGate(m, rng, id, prev, next, glow) {
   for (let x = 1; x < W - 1; x++) m.set(x, R.y0 - 1, T.WALL);
   const gt = [];
   for (let x = cx - 2; x <= cx + 1; x++) { m.set(x, R.y0 - 1, T.GATE); gt.push([x, R.y0 - 1]); }
-  m.gates.push({ tiles: gt, flag: 'key_' + id });
+  m.gates.push({ tiles: gt, flag: 'key_' + id, inPt: { x: cx + 0.5, y: R.y0 + 3 } }); // inPt: 안쪽. 문이 닫혀도 안쪽에서는 나갈 수 있음
   m.npcs.push({ id: 'key_' + id, name: A.name + ' 문', x: cx + 3.5, y: R.y0 - 2.5, color: '#4ae0c8', useItem: A.key, flag: 'key_' + id,
     openMsg: A.timedKey ? `${A.key}로 ${A.name} 문을 열었어요! 모든 사람에게 20분 동안 열려 있어요` : `${A.key}로 ${A.name} 문을 열었어요! (나갔다 오면 다시 닫혀요)` });
   m.labels.push({ x: cx + 0.5, y: R.y0 - 4, text: `${A.name} (${A.key} 필요)` });
@@ -848,7 +848,7 @@ const SETUP = {
     for (let x = 102; x < W; x++) { m.set(x, 4, T.WALL); m.set(x, 9, T.WALL); }
     const seal = [];
     for (let y = 5; y <= 8; y++) for (const x of [103, 104]) { m.set(x, y, T.GATE); seal.push([x, y]); }
-    m.gates.push({ tiles: seal, flag: 'oblivionOpen', bars: false });
+    m.gates.push({ tiles: seal, flag: 'oblivionOpen', bars: false, inPt: { x: 107, y: 7 } }); // 다시 막혀도 잊혀진 동굴 쪽에서는 나올 수 있음
     m.props.push({ type: 'sealRock', x: 104, y: 7, flag: 'oblivionOpen' });
     m.bossRooms.push({ m: 'unknownFloor', lv: [110, 110], rect: { x0: 93, y0: 3, x1: 102, y1: 10 }, cx: 98, cy: 7, flag: 'oblivionOpen', opens: true, once: true, relock: 60,
       openMsg: '알 수 없는 바닥이 부서졌다! 아래로 잊혀진 동굴 길이 열렸어요 (1분 뒤 다시 생겨요)' });
@@ -1249,7 +1249,7 @@ const SETUP = {
     // 단단한 벽 (위키: 체력 25M). 부수면 길이 열리고, 홍월단을 나가면 다시 막힘
     const gt = [];
     for (let x = cx - 3; x <= cx + 2; x++) { m.set(x, wy, T.GATE); gt.push([x, wy]); }
-    m.gates.push({ tiles: gt, flag: 'hongwolWall', bars: false });
+    m.gates.push({ tiles: gt, flag: 'hongwolWall', bars: false, inPt: { x: cx + 0.5, y: wy + 3 } }); // 다시 막혀도 홍월단 쪽에서는 나올 수 있음
     m.bossRooms.push({ m: 'hardWall', lv: [80, 80], rect: { x0: cx - 3, y0: wy, x1: cx + 2, y1: wy }, cx, cy: wy + 0.5, flag: 'hongwolWall', opens: true, once: true, relock: 60,
       openMsg: '단단한 벽이 부서졌다! 홍월단으로 가는 길이 열렸어요 (1분 뒤 다시 생겨요)' });
     // 마당
@@ -1407,7 +1407,7 @@ function mirrorX(m) {
     p.flip = !p.flip;
   }
   for (const b of m.bossRooms) { const r = b.rect; b.rect = { x0: fi(r.x1), x1: fi(r.x0), y0: r.y0, y1: r.y1 }; b.cx = fx(b.cx); }
-  for (const g of m.gates) g.tiles = g.tiles.map(([x, y]) => [fi(x), y]);
+  for (const g of m.gates) { g.tiles = g.tiles.map(([x, y]) => [fi(x), y]); if (g.inPt) g.inPt = { x: fx(g.inPt.x), y: g.inPt.y }; }
   if (m.gateCols) m.gateCols = m.gateCols.map(fi);
   if (m.spawnPt) m.spawnPt.x = fx(m.spawnPt.x);
   for (const l of m.labels) l.x = fx(l.x);
@@ -1594,7 +1594,7 @@ function buildWorld() {
     for (const p of a.props) m.props.push(offP(p));
     for (const l of a.labels) m.labels.push(offP(l));
     for (const b of a.bossRooms) m.bossRooms.push({ ...b, area: id, rect: { x0: b.rect.x0 + ox, x1: b.rect.x1 + ox, y0: b.rect.y0 + oy, y1: b.rect.y1 + oy }, cx: b.cx + ox, cy: b.cy + oy });
-    for (const g of a.gates) m.gates.push({ ...g, tiles: g.tiles.map(([x, y]) => [x + ox, y + oy]) });
+    for (const g of a.gates) m.gates.push({ ...g, tiles: g.tiles.map(([x, y]) => [x + ox, y + oy]), inPt: g.inPt && { x: g.inPt.x + ox, y: g.inPt.y + oy } });
     for (const z of a.zones) m.zones.push({ ...z, area: id, def: MONSTERS[z.m], rect: { x0: z.rect.x0 + ox, x1: z.rect.x1 + ox, y0: z.rect.y0 + oy, y1: z.rect.y1 + oy } });
     for (const n of a.npcs) m.npcs.push({ ...n, x: n.x + ox, y: n.y + oy });
     for (const h of a.houses) m.houses.push({ ...h, x0: h.x0 + ox, x1: h.x1 + ox, y0: h.y0 + oy, y1: h.y1 + oy });

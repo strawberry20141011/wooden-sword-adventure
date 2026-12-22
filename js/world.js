@@ -25,7 +25,20 @@ export const keyOpen = (flag) => keyOpenUntil(flag) > Date.now();
 // 시각이 들어 있는 문은 그 시각까지만 열림
 export function flagOn(k) { const v = G.flags[k]; return typeof v === 'number' ? v > Date.now() : !!v; }
 // 열려 있을 때 문을 지나 안쪽으로 들어간 사람은, 문이 다시 닫혀도 나올 때까지 그 문을 지나갈 수 있음 (갇히지 않게)
-function hasPass(g) { const p = G.player; return !!(p && g.flag && p.gatePass && p.gatePass[g.flag] != null); }
+function hasPass(g) {
+  const p = G.player;
+  if (!p || !g.flag) return false;
+  if (p.gatePass && p.gatePass[g.flag] != null) return true;
+  // 안쪽(inPt 쪽)에 있거나 문 위에 서 있으면 닫혀 있어도 나갈 수 있음 (망각화·홍월단·관문 안에 갇히지 않게)
+  // 안쪽에서 문에 닿으면 표시(_gIn)를 켜고, 문에서 떨어질 때까지 지나갈 수 있음. 바깥에서 밀면 안 열림
+  if (g.inPt) {
+    const st = gateSide(g, p), b = g.box, inSide = b.horiz ? Math.sign(g.inPt.y - b.cy) : Math.sign(g.inPt.x - b.cx);
+    p._gIn = p._gIn || {};
+    if (st.side === inSide) p._gIn[g.flag] = true;
+    return !!p._gIn[g.flag];
+  }
+  return false;
+}
 function gateSide(g, p) {
   if (!g.box) {
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
@@ -33,7 +46,8 @@ function gateSide(g, p) {
     g.box = { x0, x1: x1 + 1, y0, y1: y1 + 1, cx: (x0 + x1 + 1) / 2, cy: (y0 + y1 + 1) / 2, horiz: x1 - x0 >= y1 - y0 };
   }
   const b = g.box;
-  const on = p.x >= b.x0 - 0.4 && p.x <= b.x1 + 0.4 && p.y >= b.y0 - 0.4 && p.y <= b.y1 + 0.4;
+  const pad = (p.r || 0.4) + 0.15;
+  const on = p.x >= b.x0 - pad && p.x <= b.x1 + pad && p.y >= b.y0 - pad && p.y <= b.y1 + pad;
   const near = Math.abs(p.x - b.cx) < 8 && Math.abs(p.y - b.cy) < 8;
   return { on, near, side: b.horiz ? Math.sign(p.y - b.cy) : Math.sign(p.x - b.cx) };
 }
@@ -45,11 +59,12 @@ function gatePassTick() {
   for (const g of G.map.gates) {
     if (!g.flag || g.need || g.dash) continue;
     const st = gateSide(g, p), k = g.flag;
+    if (p._gIn && p._gIn[k] && !st.on) { const b = g.box, inSide = b.horiz ? Math.sign(g.inPt.y - b.cy) : Math.sign(g.inPt.x - b.cx); if (st.side !== inSide) delete p._gIn[k]; } // 바깥으로 다 나옴
     if (!st.near) { if (!G.flags[k]) delete p._gSide[k]; continue; }
     if (st.on) { if (p._gSide[k] != null) p._gSide[k + '@'] = p._gSide[k]; continue; }
     const from = p._gSide[k + '@'];
     if (from != null && st.side !== from && st.side !== 0) {   // 문을 건넘
-      if (p.gatePass[k] == null) p.gatePass[k] = from;            // 처음 들어감: 들어온 쪽을 기억
+      if (p.gatePass[k] == null) { if (flagOn(k)) p.gatePass[k] = from; } // 열려 있을 때 처음 들어감: 들어온 쪽을 기억
       else if (st.side === p.gatePass[k]) delete p.gatePass[k];  // 들어온 쪽으로 다시 나옴
     }
     delete p._gSide[k + '@'];
