@@ -36,6 +36,7 @@ export const GOBLIN_KEY = '기억의 수정[고블린]';
 // 레이드는 시간제 (사용자): 10분 안에 깨야 하고, 죽으면 타이머가 1분 깎이고 바로 레이드 방에서 다시 일어남
 const RAID_TIME = 600;
 const DEATH_COST = 60;
+const RUSH_TIME = 1200; // 보스 러시: 20분 (사용자)
 // 영상: 한 번 깼을 때 받은 것
 const GOBLIN_LOOT = [['메모리 코어', 72], ['공간 티끌', 1590], ['마력 핵', 1], ['고블린 피', 37858], ['고블린 코어', 29], ['태초의 빛', 3], ['태초의 광물', 3], ['태초의 전기', 3]];
 
@@ -65,7 +66,7 @@ export function canEnterRush() {
 }
 export function enterRush() {
   if (canEnterRush()) return false;
-  start({ type: 'rush', area: 'bossRush', idx: 0, loop: 1, smoke: 0, double: 0, got: 0, wait: 2.5, alive: 0 });
+  start({ type: 'rush', area: 'bossRush', idx: 0, loop: 1, smoke: 0, double: 0, got: 0, wait: 2.5, alive: 0, time: RUSH_TIME });
   notify('⚔️ 보스 러시 시작! 보스를 잡을 때마다 토큰 1개', '#ffd24a');
   return true;
 }
@@ -150,10 +151,10 @@ export function leaveRaid(msg, color = '#ffe9a0') {
 export function raidOnDeath() {
   const r = G.raid;
   if (!r) return false;
-  if (r.type !== 'rush' && r.time != null) {
+  if (r.time != null) {
     r.time -= DEATH_COST; r.deaths = (r.deaths || 0) + 1;
     const p = G.player;
-    if (r.time <= 0) { p.dead = false; p.st = {}; p.hp = p.maxHp; p.mp = p.maxMp; leaveRaid(`💀 쓰러졌어요… 남은 시간이 없어서 ${RAID_NAME[r.type]} 실패`, '#ff9a9a'); return true; }
+    if (r.time <= 0) { p.dead = false; p.st = {}; p.hp = p.maxHp; p.mp = p.maxMp; leaveRaid(r.type === 'rush' ? `💀 쓰러졌어요… 남은 시간이 없어서 보스 러시 끝 — 토큰 ${r.got}개를 얻었어요` : `💀 쓰러졌어요… 남은 시간이 없어서 ${RAID_NAME[r.type]} 실패`, '#ff9a9a'); return true; }
     const c = center(r.area);
     p.dead = false; p.st = {}; p.hp = p.maxHp; p.mp = p.maxMp; warpTo(c.x, c.y + 6); p.invuln = 2;
     notify(`💀 쓰러졌어요! 타이머 1분이 깎이고 다시 일어났어요 (남은 시간 ${clock(r.time)})`, '#ff9a9a');
@@ -174,7 +175,7 @@ export function updateRaid(dt) {
   if (!r) return;
   if (r.time != null && !raidCleared(r)) {
     r.time -= dt;
-    if (r.time <= 0) { leaveRaid(`⏰ 10분이 지났어요… ${RAID_NAME[r.type]} 실패 (${r.type === 'desert' || r.type === 'goblin' ? '기억의 수정' : '티켓'}은 없어졌어요)`, '#ff9a9a'); return; }
+    if (r.time <= 0) { if (r.type === 'rush') { leaveRaid(`⏰ 20분이 지났어요 — 보스 러시 끝, 토큰 ${r.got}개를 얻었어요`, '#ffd24a'); return; } leaveRaid(`⏰ 10분이 지났어요… ${RAID_NAME[r.type]} 실패 (${r.type === 'desert' || r.type === 'goblin' ? '기억의 수정' : '티켓'}은 없어졌어요)`, '#ff9a9a'); return; }
   }
   if (r.wait > 0) { r.wait -= dt; if (r.wait <= 0) spawnNext(r); }
   if (r.type === 'lava') lavaTick(r, dt);
@@ -471,7 +472,7 @@ function updateUi() {
   let t;
   if (r.type === 'rush') {
     const deb = [r.smoke ? `☁ 연막 ×${r.smoke}` : '', r.double ? `👥 더블 보스 ×${r.double}` : ''].filter(Boolean).join(' ');
-    t = `⚔️ 보스 러시 ${r.loop}바퀴 · ${Math.min(r.idx + 1, RUSH_ORDER.length)}/${RUSH_ORDER.length} · 이번에 얻은 토큰 ${r.got} (가진 것 ${G.player.tokens || 0})${deb ? ' · ' + deb : ''}`;
+    t = `⚔️ 보스 러시 ${clock(r.time)} · ${r.loop}바퀴 · ${Math.min(r.idx + 1, RUSH_ORDER.length)}/${RUSH_ORDER.length} · 이번에 얻은 토큰 ${r.got} (가진 것 ${G.player.tokens || 0})${deb ? ' · ' + deb : ''}`;
     ui.fog.style.opacity = Math.min(0.85, r.smoke * 0.32);
   } else if (r.type === 'goblin') {
     const m = r.alive[0], mm = Math.max(0, Math.ceil(r.time));
@@ -490,7 +491,7 @@ function updateUi() {
     const b = r.boss;
     t = `🔥 용암동굴 레이드 ${clock(r.time)} · ${r.phase === 2 ? '2페이즈 (마나 재생 크게 감소)' : r.phase === 3 ? '클리어!' : '1페이즈'}${b && !b.dead ? ` · 용암의 화신 ${Math.max(0, Math.ceil(b.hp)).toLocaleString()} / ${b.maxHp.toLocaleString()}` : ''}`;
   }
-  if (r.type !== 'rush' && r.type !== 'goblin' && r.deaths) t += ` · 💀 ${r.deaths}번 (−${r.deaths}분)`;
+  if (r.type !== 'goblin' && r.deaths) t += ` · 💀 ${r.deaths}번 (−${r.deaths}분)`;
   if (ui.txt.textContent !== t) ui.txt.textContent = t;
 }
 export function inRaidRoom() { const r = G.raid; return !!r && inRect(room(r.area), G.player.x, G.player.y); }
