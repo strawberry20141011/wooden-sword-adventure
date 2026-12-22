@@ -986,6 +986,8 @@ const SETUP = {
     for (const [x, y] of [[6, 16], [44, 34], [20, 38], [40, 12]]) fillRect(m, x, y, x + 2, y, T.WALL);
     for (const [x, y] of [[4, 4], [gx - 4, 4], [4, H - 5], [gx - 4, H - 5]]) { m.block(x, y); m.props.push({ type: 'darkBrazier', x: x + 0.5, y: y + 0.5, blue: true }); }
     prop(m, 'throne', 5, my, 3, 4);
+    // 겨울 레이드 입구: 얼어붙은 핏빛이 지키는 왕좌 앞 (2세계 무너진 폐허 안쪽)
+    m.npcs.push({ id: 'raidWinter', name: '겨울 여왕의 방 (겨울 레이드)', x: 10.5, y: my + 0.5, color: '#6ad8ff' });
     return { start: { x: W - 3, y: my }, rough: 0 };
   },
   // 감시요새: 얼음 성벽과 망루로 둘러싼 요새. 마당 가운데 아르카나
@@ -1840,18 +1842,6 @@ function buildWorld() {
       if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; }
     }
     if (best) m.npcs.push({ id: 'raidDesert', name: '기억의 편린 - 고대 제국', x: best[0], y: best[1], color: '#2a1a3a' });
-  }
-  // 겨울성 레이드 입구: 겨울성에 들어온 자리 가까이
-  {
-    const s = m.starts.castle, R = m.areaRect.castle;
-    let best = null, bd = 1e9;
-    for (let y = R.y0; y <= R.y1; y++) for (let x = R.x0; x <= R.x1; x++) {
-      const i = y * W + x;
-      if (!m.reach[i] || m.tiles[i] !== T.FLOOR || m.npcs.some(n => Math.hypot(n.x - x - 0.5, n.y - y - 0.5) < 2)) continue;
-      const d = Math.abs(Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y) - 4);
-      if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; }
-    }
-    if (best) m.npcs.push({ id: 'raidWinter', name: '겨울성 레이드 입구', x: best[0], y: best[1], color: '#6ad8ff' });
   }
   // 길목·시작 자리·스폰 자리 둘레에는 몬스터가 안 생김
   m.noSpawn = new Uint8Array(N);
