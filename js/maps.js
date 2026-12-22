@@ -212,6 +212,7 @@ export const AREAS = {
   raidLava: { name: '용암동굴 레이드', theme: 'lava', base: -40, instance: true },
   raidGoblin: { name: '바샤크 레이드', theme: 'grass', base: 1, instance: true }, // 영상: [기억의 던전] - 고블린 둥지
   raidDesert: { name: '사막 레이드', theme: 'desert', base: 2, instance: true }, // 영상: 기억의 편린 - 고대 제국
+  raidWinter: { name: '겨울성 레이드', theme: 'castle', base: 4.5, instance: true }, // 겨울성 깊은 곳 여왕의 방
 };
 export const AREA_IDS = Object.keys(AREAS);
 
@@ -1451,7 +1452,7 @@ function buildInstance(id, A) {
   const W = 36, H = 36, c = 18;
   const m = blank(id, W, H, A.theme, rng);
   fillRect(m, 0, 0, W - 1, H - 1, T.WALL);
-  fillCircle(m, c, c, 15, T.FLOOR, id === 'bossRush' ? P.BRICK : id === 'raidDesert' ? P.SAND : id === 'raidGoblin' ? P.DIRT : P.STONE);
+  fillCircle(m, c, c, 15, T.FLOOR, id === 'bossRush' ? P.BRICK : id === 'raidDesert' ? P.SAND : id === 'raidGoblin' ? P.DIRT : id === 'raidWinter' ? P.SNOWPATH : P.STONE);
   if (id === 'raidLava') for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; const x = c + Math.cos(a) * 13, y = c + Math.sin(a) * 13; fillCircle(m, x, y, 1.5, T.LIQUID, P.LAVA); m.props.push({ type: 'lavaGlow', x, y, r: 1.5 }); }
   for (let k = 0; k < 6; k++) {
     const a = k / 6 * Math.PI * 2 + 0.5, x = Math.floor(c + Math.cos(a) * 11), y = Math.floor(c + Math.sin(a) * 11);
@@ -1839,6 +1840,18 @@ function buildWorld() {
       if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; }
     }
     if (best) m.npcs.push({ id: 'raidDesert', name: '기억의 편린 - 고대 제국', x: best[0], y: best[1], color: '#2a1a3a' });
+  }
+  // 겨울성 레이드 입구: 겨울성에 들어온 자리 가까이
+  {
+    const s = m.starts.castle, R = m.areaRect.castle;
+    let best = null, bd = 1e9;
+    for (let y = R.y0; y <= R.y1; y++) for (let x = R.x0; x <= R.x1; x++) {
+      const i = y * W + x;
+      if (!m.reach[i] || m.tiles[i] !== T.FLOOR || m.npcs.some(n => Math.hypot(n.x - x - 0.5, n.y - y - 0.5) < 2)) continue;
+      const d = Math.abs(Math.hypot(x + 0.5 - s.x, y + 0.5 - s.y) - 4);
+      if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; }
+    }
+    if (best) m.npcs.push({ id: 'raidWinter', name: '겨울성 레이드 입구', x: best[0], y: best[1], color: '#6ad8ff' });
   }
   // 길목·시작 자리·스폰 자리 둘레에는 몬스터가 안 생김
   m.noSpawn = new Uint8Array(N);
