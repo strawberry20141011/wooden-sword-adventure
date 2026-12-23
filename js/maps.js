@@ -761,20 +761,15 @@ const SETUP = {
     fillRect(m, cx - 2, 1, cx + 1, H - 2, null, P.STONE);          // 앞뒤 큰길
     fillCircle(m, cx, mid, 9, null, P.BRICK);                      // 광장
     prop(m, 'moonStatue', cx, mid, 4, 4);
-    // 루나아크 NPC: 광장 둘레에 상인·대장장이·유물 제작소, 조합소 집 앞에 조합소 주인
-    m.npcs.push({ id: 'shop', name: '루나아크 상인', x: cx - 6.5, y: mid + 5.5, color: '#d9783a' });
-    m.npcs.push({ id: 'smith', name: '루나아크 대장장이', x: cx + 6.5, y: mid + 5.5, color: '#556270' });
-    m.npcs.push({ id: 'relic', name: '유물 제작소', x: cx + 6.5, y: mid - 5.5, color: '#d4af37' });
-    m.npcs.push({ id: 'craft2', name: '루나아크 조합소', x: 26.5, y: 15.5, color: '#6a8ad8' });
     const house = (x0, y0, x1, y1, roof, label) => {
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) m.set(x, y, T.WALL);
       m.houses.push({ x0, y0, x1, y1, roof, label, wall: '#f4f2ee', wall2: '#e8e6e2', beam: '#8a9ab8', post: '#6a7a98', glow: true });
     };
     house(6, 8, 15, 14, '#3a5aa8', '');
     house(21, 6, 32, 13, '#2f4f9a', '조합소');
-    house(36, 9, 43, 15, '#5a3a8a', '');
-    house(57, 8, 66, 14, '#3a5aa8', '');
-    house(71, 6, 82, 13, '#2f4f9a', '');
+    house(36, 9, 43, 15, '#5a3a8a', '상점');
+    house(57, 8, 66, 14, '#3a5aa8', '대장간');
+    house(71, 6, 82, 13, '#2f4f9a', '유물 제작소');
     house(86, 9, 94, 15, '#5a3a8a', '');
     house(6, 41, 15, 47, '#2f4f9a', '');
     house(21, 42, 32, 49, '#3a5aa8', '');
@@ -784,9 +779,16 @@ const SETUP = {
     house(86, 40, 94, 46, '#2f4f9a', '');
     house(64, 22, 74, 30, '#3a5aa8', '');
     house(80, 22, 92, 32, '#2f4f9a', '');
+    // 루나아크 NPC: 자기 건물 문 앞 (문은 집 앞쪽 가운데). 문에서 큰길까지 돌길
+    for (const [id, name, color, h] of [['craft2', '루나아크 조합소', '#6a8ad8', [21, 32, 13]], ['shop', '루나아크 상인', '#d9783a', [36, 43, 15]],
+      ['smith', '루나아크 대장장이', '#556270', [57, 66, 14]], ['relic', '유물 제작소', '#d4af37', [71, 82, 13]]]) {
+      const [x0, x1, y1] = h, dx = x0 + (x1 - x0 + 1) / 2;
+      fillRect(m, Math.floor(dx) - 1, y1 + 1, Math.floor(dx), mid - 2, null, P.STONE);
+      m.npcs.push({ id, name, x: dx, y: y1 + 2.2, color });
+    }
     for (let x = 5; x < cx - 6; x += 9) for (const y of [mid - 3, mid + 2]) if (m.get(x, y) === T.FLOOR && !m.paint[y * W + x]) { m.block(x, y); m.props.push({ type: 'moonLamp', x: x + 0.5, y: y + 0.5 }); }
     for (let y = 5; y < H - 4; y += 9) for (const x of [cx - 3, cx + 2]) if (m.get(x, y) === T.FLOOR && !m.paint[y * W + x]) { m.block(x, y); m.props.push({ type: 'moonLamp', x: x + 0.5, y: y + 0.5 }); }
-    placeAll(m, 'bigTree', [[18, 20], [36, 20], [62, 18], [84, 18], [18, 36], [36, 36], [62, 36], [84, 36], [3, 4], [96, 4], [3, 52], [96, 52], [96, 28]].map(([x, y], k) => [x, y, { s: 0.7 + (k % 3) * 0.1, kind: 'moonTree', rot: k * 1.9 }]), 2, 2);
+    placeAll(m, 'bigTree', [[18, 20], [34, 20], [54, 18], [86, 18], [18, 36], [36, 36], [62, 36], [84, 36], [3, 4], [96, 4], [3, 52], [96, 52], [96, 28]].map(([x, y], k) => [x, y, { s: 0.7 + (k % 3) * 0.1, kind: 'moonTree', rot: k * 1.9 }]), 2, 2);
     return { start: { x: cx, y: H - 3 }, rough: 3, keep: (x, y) => Math.abs(y - mid) < 4 && x < 12 };
   },
   // 대악지: 검은 절벽과 높은 바위 층, 북쪽 절벽에서 쏟아지는 폭포와 강, 강을 건너는 돌다리. 오른쪽 아래 다크 기사단장 자리

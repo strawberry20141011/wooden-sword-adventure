@@ -544,16 +544,17 @@ export const MONSTERS = {
                   drops: [['???정수', 100, 1, 1]] },
   // 사막 레이드 (영상, 혼자 했을 때 체력): 잡몹 → 케티아 → 대문 → 잡몹 → 아누비스 둘 → 세네르, 10분 안에
   // 바샤크 레이드 (영상 「신규 기억 레이드 가이드」: 혼자 기준 체력 250B, 체력 약 25%에서 2페이즈)
-  bashak:       { name: '[마더고블린] 바샤크', look: 'bashak', color: '#3a8a3a', glow: '#7affc8', hpFix: 249990000000, atk: 2.4, def: 0, speed: 2.4, size: 1.2, boss: true, exp: 80,
+  // 기억 레이드 보스 체력: 위키 값(바샤크 2500억 등)은 10분 안에 못 깸 → 가장 센 장비로 몇 분이면 깨게 줄임 (사용자)
+  bashak:       { name: '[마더고블린] 바샤크', look: 'bashak', color: '#3a8a3a', glow: '#7affc8', hpFix: 7000000000, atk: 2.4, def: 0, speed: 2.4, size: 1.2, boss: true, exp: 80,
                   skills: ['bashakScatter', 'bashakCross', 'bashakSlam'], skills2: ['bashakScatter', 'bashakPillars', 'bashakRush'] },
-  ketia:        { name: '[사막 제국 문지기] 케티아', look: 'pharaoh', color: '#e08a3a', glow: '#b07aff', hpFix: 44990000000, atk: 2.4, def: 0, speed: 2.6, size: 1.0, boss: true, exp: 40 }, // 영상: 공격이 화면에 잘 안 보여서 기본 공격만
+  ketia:        { name: '[사막 제국 문지기] 케티아', look: 'pharaoh', color: '#e08a3a', glow: '#b07aff', hpFix: 1500000000, atk: 2.4, def: 0, speed: 2.6, size: 1.0, boss: true, exp: 40 }, // 영상: 공격이 화면에 잘 안 보여서 기본 공격만
   // 겨울성 레이드: 얼어붙은 핏빛이 지키던 겨울 여왕. 1페이즈 얼음 줄·앞 네모·얼음 번개, 2페이즈(체력 절반)엔 얼음 고리·순간이동 내려찍기
   winterQueen:  { name: '[겨울성의 주인] 겨울 여왕', look: 'winterQueen', color: '#cfe8ff', glow: '#6ad8ff', hpFix: 5000000000, atk: 2.4, def: 0, speed: 2.6, size: 1.15, boss: true, exp: 60,
                   skills: ['stripShot', 'frontBox', 'iceShards'], skills2: ['stripShot', 'iceRing', 'iceShards', 'teleport'] },
-  desertGate:   { name: '사막 제국의 대문', look: 'desertGate', color: '#b01a1a', hpFix: 30000000000, atk: 0, def: 0, speed: 0, size: 1.6, boss: true, exp: 20 },
-  anubisRed:    { name: '붉은 악의의 아누비스', look: 'anubis', color: '#ff3a3a', hpFix: 44440000000, atk: 2.4, def: 0, speed: 2.4, size: 1.05, boss: true, exp: 40, skills: ['anubisFan', 'anubisStrip'] },
-  anubisBlue:   { name: '푸른 침묵의 아누비스', look: 'anubis', color: '#3a8aff', hpFix: 44440000000, atk: 2.4, def: 0, speed: 2.4, size: 1.05, boss: true, exp: 40, skills: ['anubisFan', 'anubisStrip'] },
-  sener:        { name: '[사막 제국의 황제] 세네르', look: 'sener', color: '#e8c050', glow: '#ffd24a', hpFix: 219990000000, atk: 2.6, def: 0, speed: 2.2, size: 1.25, boss: true, exp: 80,
+  desertGate:   { name: '사막 제국의 대문', look: 'desertGate', color: '#b01a1a', hpFix: 1000000000, atk: 0, def: 0, speed: 0, size: 1.6, boss: true, exp: 20 },
+  anubisRed:    { name: '붉은 악의의 아누비스', look: 'anubis', color: '#ff3a3a', hpFix: 1500000000, atk: 2.4, def: 0, speed: 2.4, size: 1.05, boss: true, exp: 40, skills: ['anubisFan', 'anubisStrip'] },
+  anubisBlue:   { name: '푸른 침묵의 아누비스', look: 'anubis', color: '#3a8aff', hpFix: 1500000000, atk: 2.4, def: 0, speed: 2.4, size: 1.05, boss: true, exp: 40, skills: ['anubisFan', 'anubisStrip'] },
+  sener:        { name: '[사막 제국의 황제] 세네르', look: 'sener', color: '#e8c050', glow: '#ffd24a', hpFix: 5000000000, atk: 2.6, def: 0, speed: 2.2, size: 1.25, boss: true, exp: 80,
                   skills: ['senerPyramid', 'senerSun', 'senerFan', 'senerMark'] },
   lavaAvatar:   { name: '용암의 화신', look: 'lavaGolem', color: '#5a221a', glow: '#ff5a1a', hp: 177, atk: 1.8, def: 0, speed: 1.6, size: 2.2, boss: true, exp: 30,
                   drops: [['돌', 100, 200, 500], ['철', 100, 100, 200], ['금', 100, 20, 50], ['다이아몬드', 100, 2, 4], ['마나석', 1, 1, 1]] },
