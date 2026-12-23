@@ -164,7 +164,8 @@ export function drawOverlay(dt) {
     if (pe.rx == null || pe.dead || Math.hypot(pe.rx - p.x, pe.ry - p.y) > 40) continue;
     const s = toScreen(pe.rx, 1.35, pe.ry);
     if (!s) continue;
-    text(`${pe.name}${pe.lv ? '  Lv ' + pe.lv : ''}`, s.x, s.y, '#8fd8ff', 12);
+    text(`${pe.pv ? '⚔️ ' : ''}${pe.name}${pe.lv ? '  Lv ' + pe.lv : ''}`, s.x, s.y, pe.pv ? '#ff8a8a' : '#8fd8ff', 12);
+    if (pe.pv && pe.mh) { ctx.fillStyle = '#000a'; ctx.fillRect(s.x - 25, s.y + 4, 50, 5); ctx.fillStyle = '#ff4a4a'; ctx.fillRect(s.x - 25, s.y + 4, 50 * Math.max(0, Math.min(1, pe.hp / pe.mh)), 5); }
     if (pe.say && pe.say.until > performance.now()) bubble(pe.say.txt, s.x, s.y - 30, 1);
   }
   // 몬스터 이름·체력바 (보스는 화면 위 큰 체력바)

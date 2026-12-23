@@ -15,6 +15,7 @@ import { UI, GIFT_EVERY, buildHotbar, updateHud, openWin, closeWin, toggleWin, n
 import { save, load, hasSave, clearSave, syncSave } from './save.js';
 import { joinLobby, leaveLobby } from './market.js';
 import { netTick, netLeave } from './net.js';
+import { togglePvp, pvpButton } from './pvp.js';
 import { joinChat, leaveChat, openChat } from './chat.js';
 import { ON, initOnline, signIn, signUp, signOut, flushCloud, deleteAccount } from './online.js';
 import { claimTradeBag } from './trade.js';
@@ -128,6 +129,7 @@ addEventListener('keydown', (e) => {
   if (k === 'k') { toggleWin('skills'); return; }
   if (k === 'b') { toggleWin('dex'); return; }
   if (k === 'j') { toggleWin('trade'); return; }
+  if (k === 'p') { togglePvp(); return; }
   if (UI.open || G.player.dead) return;
   if (k === 'q') dash();
   else if (k === 'e') useSkill(0);
@@ -249,7 +251,8 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-document.querySelectorAll('#menu-btns button').forEach(b => b.addEventListener('click', () => toggleWin(b.dataset.open)));
+$('btn-pvp').addEventListener('click', () => togglePvp());
+document.querySelectorAll('#menu-btns button[data-open]').forEach(b => b.addEventListener('click', () => toggleWin(b.dataset.open)));
 
 // ---------- 점프·떨어지기 ----------
 // p.z = 발 높이, p.vz = 위아래 빠르기, p.air = 공중에 있음
@@ -342,7 +345,7 @@ function frame(now) {
   lastT = now;
   if (running) {
     if (!G.paused) { update(dt); steerTurn(dt); }
-    netTick(dt); // 같은 세계: 내 위치·몹 보내기
+    netTick(dt); pvpButton(); // 같은 세계: 내 위치·몹 보내기
     giftTick(dt);
     render3d(dt);
     $('lock-hint').classList.toggle('hidden', active() || !!UI.open || G.player.dead);

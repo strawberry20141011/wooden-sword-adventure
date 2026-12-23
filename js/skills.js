@@ -1,6 +1,7 @@
 // 기술 (1세계는 쓸 수 있음, 2세계·이벤트는 도감에만): 쓰기, 패시브, 얻기, 각성
 import { SKILLS, SKILL_KILL_DROPS, SKILL_HIT_DROPS, MONSTERS, WEAPONS } from './data.js';
 import { G } from './state.js';
+import { foes } from './pvp.js';
 import { damageMonster, fireProjectile, isFrozen, statusSpeed } from './combat.js';
 import { moveEntity } from './world.js';
 import { recalc, useMp } from './player.js';
@@ -22,7 +23,7 @@ function inCone(m, x, y, ang, range, arc) {
   if (d > range + m.r) return false;
   return d < 0.5 + m.r || angDiff(Math.atan2(dy, dx), ang) <= (arc * DEG) / 2;
 }
-const near = (x, y, r) => G.monsters.filter(m => !m.dead && Math.hypot(m.x - x, m.y - y) <= r + m.r);
+const near = (x, y, r) => foes().filter(m => !m.dead && Math.hypot(m.x - x, m.y - y) <= r + m.r);
 
 // ---------- 기술 얻기 ----------
 // 한 번 배운 기술은 다시 못 배움 (각성해서 바뀐 기술도 마찬가지)
@@ -114,17 +115,17 @@ function rushSlash(p, id, dist, speed, mul, bleed, delay, hit = new Set()) {
 // 바닥 영역 (마그마 그라운드, 기자의 대결계)
 function zone(z) { z.tick = 0; G.zonesFx.push(z); if (!z.chase) effect({ type: z.square ? 'squareZone' : 'zone', x: z.x, y: z.y, radius: z.r, color: z.color, dur: z.t }); }
 // 네모 영역 안의 적 (기자의 대결계)
-const inSquare = (x, y, h) => G.monsters.filter(m => !m.dead && Math.abs(m.x - x) <= h + m.r && Math.abs(m.y - y) <= h + m.r);
+const inSquare = (x, y, h) => foes().filter(m => !m.dead && Math.abs(m.x - x) <= h + m.r && Math.abs(m.y - y) <= h + m.r);
 
 const ACT = {
   '강타'(p) {
     effect({ type: 'cone', x: p.x, y: p.y - 0.2, ang: p.aim, arc: 100 * DEG, range: 2.4, color: '#ffd27a', dur: 0.3 });
     p.swing = { t: 0, dur: 0.25, ang: p.aim };
-    for (const m of G.monsters.slice()) if (inCone(m, p.x, p.y, p.aim, 2.4, 100)) damageMonster(m, p.atk * 2.5, { skill: '강타' });
+    for (const m of foes().slice()) if (inCone(m, p.x, p.y, p.aim, 2.4, 100)) damageMonster(m, p.atk * 2.5, { skill: '강타' });
   },
   '일격'(p) {
     let best = null, bd = 99;
-    for (const m of G.monsters) { if (m.dead || !inCone(m, p.x, p.y, p.aim, 2.6, 80)) continue; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < bd) { bd = d; best = m; } }
+    for (const m of foes()) { if (m.dead || !inCone(m, p.x, p.y, p.aim, 2.6, 80)) continue; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < bd) { bd = d; best = m; } }
     p.swing = { t: 0, dur: 0.3, ang: p.aim };
     effect({ type: 'stab', x: p.x, y: p.y - 0.3, ang: p.aim, range: 2.6, dur: 0.2 });
     if (best) { effect({ type: 'shock', x: best.x, y: best.y, radius: 1, dur: 0.3 }); damageMonster(best, p.atk * 6, { skill: '일격' }); }
@@ -135,7 +136,7 @@ const ACT = {
     effect({ type: 'line', x: p.x, y: p.y, dx: ca, dy: sa, len: 7, width: 2.4, dur: 0.5, color: '#4ab0ff' });
     effect({ type: 'cone', x: p.x, y: p.y - 0.2, ang: p.aim, arc: 45 * DEG, range: 7, color: '#6ac8ff', dur: 0.5 });
     p.swing = { t: 0, dur: 0.3, ang: p.aim };
-    for (const m of G.monsters.slice()) if (inCone(m, p.x, p.y, p.aim, 7, 45)) {
+    for (const m of foes().slice()) if (inCone(m, p.x, p.y, p.aim, 7, 45)) {
       m.slow = 5; // 침수: 5초 동안 느려짐
       damageMonster(m, p.atk * 8.5, { skill: '해수', color: '#6ac8ff' });
       if (!m.boss && !m.dead) moveEntity(m, ca * 1.5, sa * 1.5);
@@ -143,7 +144,7 @@ const ACT = {
   },
   '투석'(p) {
     let best = null, bd = 12;
-    for (const m of G.monsters) { if (m.dead) continue; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < bd) { bd = d; best = m; } }
+    for (const m of foes()) { if (m.dead) continue; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < bd) { bd = d; best = m; } }
     const a = best ? Math.atan2(best.y - p.y, best.x - p.x) : p.aim, sp = 14;
     // 영상: 내 둘레 바닥에서 풀 덮인 흙덩이가 동그랗게 솟았다가 던져짐
     for (let i = 0; i < 10; i++) { const t = i / 10 * Math.PI * 2; burst(p.x + Math.cos(t) * 2.2, p.y + Math.sin(t) * 2.2, i % 2 ? '#4caf3a' : '#7a5a3a', 5); }
@@ -208,7 +209,7 @@ const ACT = {
   },
   '파괴 결정'(p) {
     let best = null, bd = 99;
-    for (const m of G.monsters) {
+    for (const m of foes()) {
       if (m.dead || !inCone(m, p.x, p.y, p.aim, 7, 70)) continue;
       const d = Math.hypot(m.x - p.x, m.y - p.y);
       if (d < bd) { bd = d; best = m; }
@@ -221,7 +222,7 @@ const ACT = {
   // 창세의 반작용 (영상 「신규 기억 레이드 가이드」): 파란 결정 조각이 적 둘레를 감돌며 5초 동안 받은 피해를 모았다가, 파랗고 흰 빛줄기로 터지며 모은 피해의 80%
   '창세의 반작용'(p) {
     let best = null, bd = 99;
-    for (const m of G.monsters) {
+    for (const m of foes()) {
       if (m.dead || !inCone(m, p.x, p.y, p.aim, 7, 70)) continue;
       const d = Math.hypot(m.x - p.x, m.y - p.y);
       if (d < bd) { bd = d; best = m; }
@@ -285,7 +286,7 @@ const ACT = {
   },
   '광명'(p, cost) {
     effect({ type: 'cone', x: p.x, y: p.y - 0.2, ang: p.aim, arc: 60 * DEG, range: 5, color: '#fff4a0', dur: 0.4 });
-    for (const m of G.monsters.slice()) if (inCone(m, p.x, p.y, p.aim, 5, 60)) damageMonster(m, cost * 5, { skill: '광명', noCrit: true });
+    for (const m of foes().slice()) if (inCone(m, p.x, p.y, p.aim, 5, 60)) damageMonster(m, cost * 5, { skill: '광명', noCrit: true });
   },
   '광천'(p, cost) {
     effect({ type: 'ring', x: p.x, y: p.y, radius: 5, color: '#fff4a0', dur: 0.5, fill: true });
@@ -298,7 +299,7 @@ const later = (ms, f) => setTimeout(() => { if (!G.player.dead) f(); }, ms);
 const stunN = (m, t) => { if (!m.boss && !m.dead) m.stun = Math.max(m.stun || 0, t); }; // 보스는 기절 안 함
 function nearest(x, y, r, pred) {
   let b = null, bd = r;
-  for (const m of G.monsters) { if (m.dead || (pred && !pred(m))) continue; const d = Math.hypot(m.x - x, m.y - y) - m.r; if (d < bd) { bd = d; b = m; } }
+  for (const m of foes()) { if (m.dead || (pred && !pred(m))) continue; const d = Math.hypot(m.x - x, m.y - y) - m.r; if (d < bd) { bd = d; b = m; } }
   return b;
 }
 // 앞쪽 부채꼴 안에서 가장 가까운 적
@@ -314,7 +315,7 @@ function inLine(m, x, y, ca, sa, len, w) {
   const dx = m.x - x, dy = m.y - y, t = dx * ca + dy * sa;
   return t >= -m.r && t <= len + m.r && Math.abs(-dx * sa + dy * ca) <= w / 2 + m.r;
 }
-const lineMons = (x, y, ca, sa, len, w) => G.monsters.filter(m => !m.dead && inLine(m, x, y, ca, sa, len, w));
+const lineMons = (x, y, ca, sa, len, w) => foes().filter(m => !m.dead && inLine(m, x, y, ca, sa, len, w));
 // 날아가는 초승달 검기 (검기·혈참·극혈참): 반달 모양이 앞으로 나아가며 지나간 적을 한 번씩 벰
 function flyCrescent(p, id, mul, dist, size, color) {
   const ang = p.aim, ca = Math.cos(ang), sa = Math.sin(ang), x0 = p.x, y0 = p.y, got = new Set(), steps = Math.ceil(dist / 1.1);
@@ -537,7 +538,7 @@ Object.assign(ACT, {
     for (let i = 0; i < 3; i++) later(i * 120, () => {
       effect({ type: 'swing', x: p.x, y: p.y - 0.3, ang: p.aim + (i - 1) * 0.35, arc: 150 * DEG, range: 3, dur: 0.15, color: i === 1 ? '#ffffff' : '#bfe0ff' });
       p.swing = { t: 0, dur: 0.12, ang: p.aim };
-      for (const m of G.monsters.slice()) if (inCone(m, p.x, p.y, p.aim, 3, 150)) damageMonster(m, p.atk * mul, { skill: '사예', noKnock: true });
+      for (const m of foes().slice()) if (inCone(m, p.x, p.y, p.aim, 3, 150)) damageMonster(m, p.atk * mul, { skill: '사예', noKnock: true });
     });
   },
   '마나 결합'(p) { p.fuse = { t: 3, id: '마나 결합' }; effect({ type: 'ring', x: p.x, y: p.y, radius: 1.4, color: '#7f9cff', dur: 3 }); },
@@ -589,7 +590,7 @@ G.hooks.claw = () => {
     // 영상: 파란 불꽃 손톱, 휘두를 때마다 하얀 곡선 베기 두 줄이 엇갈림
     effect({ type: 'swing', x: p.x, y: p.y - 0.3, ang: p.aim + (j ? 0.4 : -0.4), arc: 120 * DEG, range: 2.4, dur: 0.14, color: j ? '#ffffff' : color });
     p.swing = { t: 0, dur: 0.1, ang: p.aim };
-    for (const m of G.monsters.slice()) if (inCone(m, p.x, p.y, p.aim, 2.4, 120)) {
+    for (const m of foes().slice()) if (inCone(m, p.x, p.y, p.aim, 2.4, 120)) {
       hitAny = true;
       damageMonster(m, p.atk * mul, { skill: id, color, noKnock: true });
       // 맹습: ◇의 발걸음을 쓰는 동안 손톱으로 때리면 (확률 짐작 1%)
@@ -859,7 +860,7 @@ export function updateSkills(dt) {
         ? { type: 'swing', x: p.x, y: p.y - 0.3, ang: c.ang + (Math.random() - 0.5) * 0.6, arc: c.arc * DEG, range: c.range, dur: 0.12, color: c.color }
         : { type: 'stab', x: p.x, y: p.y - 0.3, ang: c.ang + (Math.random() - 0.5) * 0.4, range: c.range, dur: 0.12 });
       p.swing = { t: 0, dur: c.every, ang: c.ang, stab: !wide };
-      for (const m of G.monsters.slice()) if (inCone(m, p.x, p.y, c.ang, c.range, c.arc)) damageMonster(m, c.dmg, { skill: c.id, bleed: c.bleed, noKnock: true });
+      for (const m of foes().slice()) if (inCone(m, p.x, p.y, c.ang, c.range, c.arc)) damageMonster(m, c.dmg, { skill: c.id, bleed: c.bleed, noKnock: true });
       if (c.n <= 0) p.combo = null;
     }
   }

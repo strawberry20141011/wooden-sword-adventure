@@ -9,9 +9,9 @@ export function initOnline() {
   if (!ON.enabled) return Promise.resolve();
   ready = ready || (async () => {
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
-    ON.sb = createClient(SUPABASE_URL, SUPABASE_KEY);
-    const { data } = await ON.sb.auth.getSession();
-    if (data.session) await afterLogin(data.session.user);
+    // 자동 로그인 안 함 (사용자): 로그인 정보를 브라우저에 남기지 않아서 게임에 들어올 때마다 로그인 창이 뜸
+    try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch { /* 무시 */ }
+    ON.sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: true } });
   })();
   return ready;
 }
