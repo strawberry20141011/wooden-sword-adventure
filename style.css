@@ -26,6 +26,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 #menu-btns { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; pointer-events: auto; }
 #menu-btns button { background: rgba(30,24,16,.85); }
+#menu-btns button.pvp-on { background: rgba(140,20,20,.9); border-color: #ff6a6a; }
 
 #bossbar { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); width: min(520px, 50vw);
   background: rgba(0,0,0,.75); border: 2px solid #a02a2a; border-radius: 8px; padding: 4px 8px 8px; text-align: center; }

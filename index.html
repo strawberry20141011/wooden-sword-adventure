@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>나무검 모험기</title>
-  <link rel="stylesheet" href="style.css?v=151e9367">
+  <link rel="stylesheet" href="style.css?v=5ccfe019">
   <script type="importmap">
     {
  "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
   "./js/chat.js": "./js/chat.js?v=83082806",
-  "./js/combat.js": "./js/combat.js?v=6300268d",
+  "./js/combat.js": "./js/combat.js?v=9c8e4b25",
   "./js/config.js": "./js/config.js?v=8d540499",
   "./js/data.js": "./js/data.js?v=b9f06111",
   "./js/decor.js": "./js/decor.js?v=63516f4e",
@@ -21,19 +21,20 @@
   "./js/gfx.js": "./js/gfx.js?v=dc061aa3",
   "./js/loot.js": "./js/loot.js?v=a238ded3",
   "./js/luna.js": "./js/luna.js?v=8a704fda",
-  "./js/main.js": "./js/main.js?v=a78a849a",
+  "./js/main.js": "./js/main.js?v=00d267d8",
   "./js/maps.js": "./js/maps.js?v=c42cf2f6",
   "./js/market.js": "./js/market.js?v=b42e06db",
   "./js/models.js": "./js/models.js?v=f901d296",
-  "./js/net.js": "./js/net.js?v=815512d8",
+  "./js/net.js": "./js/net.js?v=ab698e06",
   "./js/online.js": "./js/online.js?v=efa0741f",
-  "./js/overlay.js": "./js/overlay.js?v=4a5c7711",
+  "./js/overlay.js": "./js/overlay.js?v=0519231c",
   "./js/palace.js": "./js/palace.js?v=0f16e9ac",
   "./js/player.js": "./js/player.js?v=66a13452",
   "./js/props.js": "./js/props.js?v=c664f793",
+  "./js/pvp.js": "./js/pvp.js?v=6c89abbd",
   "./js/raid.js": "./js/raid.js?v=c9e66569",
   "./js/save.js": "./js/save.js?v=34e09ec8",
-  "./js/skills.js": "./js/skills.js?v=bf9ca9cc",
+  "./js/skills.js": "./js/skills.js?v=8a24e2b1",
   "./js/state.js": "./js/state.js?v=dd002a2a",
   "./js/swords.js": "./js/swords.js?v=5bc0952f",
   "./js/swordview.js": "./js/swordview.js?v=9353a168",
@@ -69,6 +70,7 @@
       <button data-open="skills">✨ 기술 (K)</button>
       <button data-open="dex">📖 몬스터 도감 (B)</button>
       <button data-open="trade">💱 거래 (J)</button>
+      <button id="btn-pvp">🕊️ PvP 꺼짐 (P)</button>
       <button data-open="pause">⏸ (Esc)</button>
     </div>
     <div id="bossbar" class="hidden"><span id="boss-name"></span><div id="boss-fill"></div><div id="boss-contrib"></div></div>
@@ -106,6 +108,6 @@
   </div>
 
 
-  <script type="module" src="js/main.js?v=a78a849a"></script>
+  <script type="module" src="js/main.js?v=00d267d8"></script>
 </body>
 </html>

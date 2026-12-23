@@ -9,6 +9,7 @@ import { rollLoot } from './loot.js';
 import { AREAS } from './maps.js';
 import { addText, notify, burst, effect } from './fx.js';
 import { netOn, netHit, netKilled, myId, setNetHooks } from './net.js';
+import { foes, pvpHit } from './pvp.js';
 
 const DEG = Math.PI / 180;
 
@@ -21,6 +22,7 @@ function angDiff(a, b) {
 
 // ---------- 몬스터에게 피해 ----------
 export function damageMonster(m, raw, opt = {}) {
+  if (m.pvp) { if (!opt.dot) pvpHit(m, raw, opt); return; } // PvP: 다른 사람 (pvp.js)
   if (m.dead) return;
   const p = G.player;
   const D = m.def;
@@ -240,7 +242,7 @@ export function basicAttack() {
   const a = p.aim;
   p.swing = { t: 0, dur: Math.min(0.2, p.atkCd * 0.8), ang: a, stab: W.type === 'spear' };
   effect({ type: 'swing', x: p.x, y: p.y - 0.3, ang: a, arc: WT.arc * DEG, range: WT.range, dur: 0.18, follow: null });
-  for (const m of G.monsters.slice()) {
+  for (const m of foes().slice()) {
     const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy);
     if (d > WT.range + m.r) continue;
     if (d > 0.5 + m.r && angDiff(Math.atan2(dy, dx), a) > (WT.arc * DEG) / 2) continue;
@@ -285,7 +287,7 @@ export function updateProjectiles(dt) {
     pr.life -= dt;
     let gone = pr.life <= 0 || collides(pr.x, pr.y + 0.2, 0.05, true, pr.h);
     if (!gone && pr.owner === 'player') {
-      for (const m of G.monsters.slice()) {
+      for (const m of foes().slice()) {
         if (pr.hit.has(m)) continue;
         if (Math.hypot(m.x - pr.x, m.y - pr.y) > m.r + pr.r) continue;
         pr.hit.add(m);
@@ -319,7 +321,7 @@ export function updatePlayerCombat(dt) {
     const d = p.dash;
     moveEntity(p, d.vx * dt, d.vy * dt);
     if (d.hit) {
-      for (const m of G.monsters.slice()) {
+      for (const m of foes().slice()) {
         if (d.hit.has(m) || Math.hypot(m.x - p.x, m.y - p.y) > m.r + 1.0) continue;
         d.hit.add(m); damageMonster(m, d.dmg, { skill: d.skill, bleed: d.bleed, pierceDef: d.pierceDef });
       }

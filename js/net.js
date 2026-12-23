@@ -42,6 +42,7 @@ export function srcFrom(ref, key, area) {
 }
 
 // ---------- 방 들어가기·나가기 ----------
+export const netSend = (t, extra) => send(t, extra);
 function send(t, extra) { if (NET.ch) NET.ch.send({ type: 'broadcast', event: 'n', payload: { t, f: myId(), ...extra } }); }
 
 function join(area) {
@@ -97,7 +98,7 @@ function onMsg(m) {
   if (m.t === 'p') {
     const pe = NET.peers[f]; if (!pe) return;
     if (pe.x == null) { pe.rx = m.x; pe.ry = m.y; }
-    Object.assign(pe, { x: m.x, y: m.y, a: m.a, hp: m.h, mh: m.H, dead: !!m.d, w: m.w, lv: m.l, sw: m.s, t: G.time });
+    Object.assign(pe, { x: m.x, y: m.y, a: m.a, hp: m.h, mh: m.H, dead: !!m.d, w: m.w, lv: m.l, sw: m.s, pv: !!m.v, t: G.time });
   } else if (m.t === 'm') {
     for (const s of m.l || []) hooks.mirror && hooks.mirror(s, f);
   } else if (m.t === 'h') {
@@ -106,6 +107,8 @@ function onMsg(m) {
   } else if (m.t === 'k') {
     const mo = G.monsters.find(x => x.id === m.i);
     if (mo && hooks.killIn) { mo.contrib = m.c || {}; mo.maxHp = m.H || mo.maxHp; hooks.killIn(mo); }
+  } else if (m.t === 'v') { if (m.to === myId() && hooks.pvpIn) hooks.pvpIn(f, m.m, m.l);
+  } else if (m.t === 'vk') { if (m.to === myId() && hooks.pvpKill) hooks.pvpKill(f);
   } else if (m.t === 'o') {
     if (m.to !== myId()) { const mo = G.monsters.find(x => x.id === m.i); if (mo) { mo.owner = m.to; mo.seen = G.time; } return; }
     hooks.mirror && hooks.mirror(m.s, f, true);
@@ -140,7 +143,7 @@ export function netTick(dt) {
   if ((tP -= dt) <= 0) {
     tP = SEND_P;
     const w = p.equip.weapon;
-    send('p', { x: +p.x.toFixed(2), y: +p.y.toFixed(2), a: +p.aim.toFixed(2), h: Math.ceil(p.hp), H: p.maxHp, d: p.dead ? 1 : 0, w: [w.tier, w.plus || 0], l: p.lv, s: p.swingN || 0 });
+    send('p', { x: +p.x.toFixed(2), y: +p.y.toFixed(2), a: +p.aim.toFixed(2), h: Math.ceil(p.hp), H: p.maxHp, d: p.dead ? 1 : 0, w: [w.tier, w.plus || 0], l: p.lv, s: p.swingN || 0, v: hooks.pvpFlag ? hooks.pvpFlag() : 0 });
   }
   if ((tM -= dt) <= 0) {
     tM = SEND_M;
